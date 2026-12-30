@@ -44,7 +44,7 @@ The lifecycle service is shared by the admin server action and PostgreSQL integr
 Playwright tests live in `tests/e2e/` and use Chromium. Install the browser tooling locally when needed:
 
 ```bash
-npm install --no-save @playwright/test@1.56.1
+npm install --no-save @playwright/test@1.66.1
 npx playwright install chromium
 npx playwright test
 ```
