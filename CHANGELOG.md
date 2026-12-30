@@ -14,6 +14,8 @@
 
 ### Fixed
 - Wait for the sleeping hosted instance to wake before the uptime check and automated verification, instead of failing on HTTP 429.
+- Stop discovery imports from overwriting verified or attested records. A staging import had removed official sources from eight published APIs and hidden them.
+- Keep the container on Node.js 24, matching `.nvmrc` and the supported engine range.
 - Build discovery review pages for every lead instead of a fixed 2,500.
 - Report the weekly catalogue count as a warning while it is below 1,000. The manual `enforce_1000` gate still fails.
 - Let the backup workflow use the existing `DATABASE_URL` secret when dedicated backup credentials are not set.
