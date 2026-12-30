@@ -86,11 +86,12 @@ jobs:
             -e BACKUP_ENCRYPTION_RECIPIENT \
             -e BACKUP_DIR=/backup \
             -e BACKUP_RETENTION_DAYS=14 \
+            -e HOST_OWNER="$(id -u):$(id -g)" \
             -v "$RUNNER_TEMP/apivault-pgpass:/run/secrets/pgpass:ro" \
             -v "$RUNNER_TEMP/apivault-backups:/backup" \
             -v "$GITHUB_WORKSPACE/scripts:/scripts:ro" \
             postgres:18-bookworm bash -ec \
-            'apt-get update -qq && apt-get install -y --no-install-recommends age >/dev/null && bash /scripts/backup-postgres.sh'
+            'apt-get update -qq && apt-get install -y --no-install-recommends age >/dev/null && bash /scripts/backup-postgres.sh && chown "$HOST_OWNER" /backup/*.dump.age'
 
       - name: Upload encrypted backup artifact
         uses: actions/upload-artifact@v7

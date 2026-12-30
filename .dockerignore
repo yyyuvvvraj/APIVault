@@ -23,7 +23,9 @@ src/generated/prisma
 # Source-only assets not needed in the Next.js production image build context
 docs
 tests
-scripts
+scripts/*
+# npm run build needs this file.
+!scripts/prepare-standalone.mjs
 services/verifier
 playwright.config.ts
 

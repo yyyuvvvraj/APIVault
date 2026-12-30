@@ -68,7 +68,7 @@ The repository includes `.github/workflows/database-backup.yml`, which runs manu
 - `APIVAULT_BACKUP_PGUSER`
 - `APIVAULT_BACKUP_PGDATABASE`
 - `APIVAULT_BACKUP_PGPASSFILE` (one PostgreSQL passfile line: `host:port:database:username:password`)
-- `APIVAULT_BACKUP_AGE_RECIPIENT` (public age recipient; keep the matching private identity outside Actions)
+- `APIVAULT_BACKUP_AGE_RECIPIENT` (public age recipient; keep the matching private identity outside Actions). Create it with `age-keygen -pq=false`: the backup container's `age` cannot encrypt to post-quantum keys.
 
 The workflow uses PostgreSQL 18 client tools, requires TLS, encrypts the dump with age, and uploads only the encrypted file as a GitHub Actions artifact retained for 14 days. This is temporary convenience storage, not durable off-site storage or a substitute for provider-native backups. Download and retain an encrypted offline copy if longer retention is needed. Never upload the age identity or an unencrypted dump.
 
