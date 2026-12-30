@@ -67,3 +67,16 @@ func TestBuildRejectsMismatchedTotal(t *testing.T) {
 		t.Fatal("expected mismatched total to fail")
 	}
 }
+
+func TestNormalizeCategoryMapsOnlyClearMatches(t *testing.T) {
+	for source, want := range map[string]string{
+		"Government": "Data & Analytics", "Security": "Developer Tools", "Books": "Media",
+		"Blockchain": "Finance", "Text Analysis": "AI & Machine Learning",
+		"Dictionaries": "Science & Education", "Phone": "Communication",
+		"MCP Servers": "", "Transportation": "", "Health": "", "Shopping": "",
+	} {
+		if got := NormalizeCategory(source); got != want {
+			t.Errorf("NormalizeCategory(%q) = %q, want %q", source, got, want)
+		}
+	}
+}

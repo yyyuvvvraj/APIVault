@@ -6,8 +6,9 @@ canonical APIVault catalogue.
 ## Run
 
 1. Open **Actions → Stage high-priority APIs for maintainer review**.
-2. Use audit run ID `43271252196` (or another successful audit run containing
-   `high-priority-candidates.json`).
+2. Enter the ID of a successful **High-priority verification evidence audit** run.
+   Records whose homepage host is already in the catalogue under another slug are
+   skipped, so a newer source snapshot does not add the same API twice.
 3. Set **confirm_stage** to true and dispatch.
 
 The workflow downloads the immutable audit artifact, validates its complete
