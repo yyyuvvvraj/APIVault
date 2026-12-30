@@ -2,15 +2,23 @@
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-30
+
 ### Added
+- Browse more than 2,000 unverified discovery leads at `/discover` and through the read-only discovery API, kept separate from verified APIs.
+- Verify and publish catalogue records automatically when official evidence, live HTTPS, provider-domain and duplicate checks all pass.
+- Research and stage high-priority discovery leads for maintainer review.
 - Let maintainers attest official homepage and documentation sources in batches of up to 25 from the verification queue. Attestation records a revision and never publishes; the automated verifier still runs its own checks.
 - Page through the whole verification queue instead of stopping at 200 records, and count it from the database.
 - Summarise published and held records, with hold reasons, in each automated verification run.
 - Validate the syntax of every GitHub Actions workflow YAML file during repository hygiene checks.
 - Add a manually gated isolated PostgreSQL restore-drill workflow with explicit target confirmation and migration-history validation.
 - Add scheduled CodeQL static analysis for JavaScript/TypeScript and Go on development and release branches.
-- Add optional AWS OIDC-authenticated S3 off-site upload for encrypted PostgreSQL backups, with remote checksum verification and explicit unconfigured-state reporting.
 - Add scheduled encrypted PostgreSQL backup and reproducible catalogue release-count workflows for v0.5.0 readiness.
+
+### Changed
+- Redesign the public site and admin console with a new dark interface and responsive navigation.
+- Run database migrations once per hosted deploy, retrying short lock timeouts.
 
 ### Fixed
 - Wait for the sleeping hosted instance to wake before the uptime check and automated verification, instead of failing on HTTP 429.
@@ -25,10 +33,10 @@
 - Let the backup workflow upload the encrypted file its container creates.
 - Build the container image again. Its build context excluded a script that `npm run build` needs.
 
-### Notes
-- Backup automation requires owner-configured secrets; short-lived encrypted CI artifacts are staging only and do not satisfy durable off-site backup or restore-drill acceptance.
+### Known limitations
+- This is a 0.x prerelease, not a general-availability launch.
+- Short-lived encrypted CI artifacts are staging only and do not satisfy durable off-site backup or restore-drill acceptance.
 - The 1,000-API gate remains open until a generated report and human curation review prove at least 1,000 distinct eligible APIs.
-
 
 ## [0.4.0] - 2026-11-10
 
