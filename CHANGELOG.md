@@ -22,6 +22,8 @@
 - Accept API submissions, profile changes and API key changes from the hosted site. The same-origin check compared browsers against the server's internal address and rejected them all.
 - Run browser tests again on current GitHub runners by updating Playwright, and run them for every application change.
 - Update `cross-spawn` to clear its command-injection advisories.
+- Let the backup workflow upload the encrypted file its container creates.
+- Build the container image again. Its build context excluded a script that `npm run build` needs.
 
 ### Notes
 - Backup automation requires owner-configured secrets; short-lived encrypted CI artifacts are staging only and do not satisfy durable off-site backup or restore-drill acceptance.
