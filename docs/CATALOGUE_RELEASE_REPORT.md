@@ -17,6 +17,8 @@ The report includes:
 
 A record is mechanically eligible only when it is ACTIVE, VERIFIED, published, associated with a provider and at least one category, and has an official HTTPS source. Duplicate provider/API-name identities are conservatively counted once.
 
+The weekly workflow reports the count as a warning while it is below 1,000. Run it manually with `enforce_1000` enabled to apply the release gate, which fails below 1,000.
+
 ## Required maintainer review
 
 The script cannot prove that two differently named records are not mirrors or aliases, that a source license permits a particular use, or that a record represents a distinct API product rather than an endpoint, SDK, or version. Review the report's eligible list and source provenance before treating the number as the 0.5.0 acceptance count. Keep the generated report with the release-candidate evidence; do not commit database credentials or environment files.

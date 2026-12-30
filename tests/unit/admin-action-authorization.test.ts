@@ -9,6 +9,7 @@ const protectedActions = [
   "src/app/admin/(console)/submissions/actions.ts",
   "src/app/admin/(console)/submissions/approval-actions.ts",
   "src/app/admin/(console)/categories/actions.ts",
+  "src/app/admin/(console)/review-queue/actions.ts",
 ] as const;
 
 test("every admin server action authorizes before reading input or accessing data", () => {

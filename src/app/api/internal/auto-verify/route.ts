@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { ApiStatus, VerificationStatus } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { updateApiLifecycle } from "@/lib/catalogue/lifecycle-service";
+import { sameProviderDomain } from "@/lib/catalogue/provider-domain";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,12 +41,6 @@ function authorized(request: Request): boolean {
   const left = Buffer.from(expected);
   const right = Buffer.from(supplied);
   return left.length === right.length && timingSafeEqual(left, right);
-}
-
-function sameProviderDomain(left: string, right: string): boolean {
-  const a = left.toLowerCase().replace(/\.$/, "");
-  const b = right.toLowerCase().replace(/\.$/, "");
-  return a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`);
 }
 
 function allEvidenceReachable(result: ValidationResult, urls: string[]): boolean {

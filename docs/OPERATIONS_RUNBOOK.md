@@ -34,6 +34,7 @@ This runbook describes operational controls expected for a hosted v0.1 deploymen
 - `GET /api/health/ready` checks application-to-database readiness. A 200 means the check passed at that instant; it is not an uptime guarantee.
 - `GET /api/ops/metrics` exposes process-local Prometheus metrics and requires `APIVAULT_METRICS_TOKEN`. Process-local metrics reset on restart and are not a substitute for centralized collection.
 - Configure the repository variable `APIVAULT_BASE_URL` with the hosted origin to enable the scheduled/manual GitHub Actions smoke check in `.github/workflows/uptime-check.yml`.
+- The free hosted instance sleeps when idle, and Render can answer shared CI addresses with HTTP 429 while it is asleep. `scripts/wake-hosted-app.sh` waits up to seven minutes for readiness before the uptime check and automated verification, and logs the response headers of each failed attempt.
 - GitHub Actions failures are a supplementary signal only. Configure an external uptime monitor, centralized logs/metrics retention, and a paging/alert destination with a named owner before public production use.
 - Test alert delivery by deliberately using a non-production endpoint or test alert. Do not induce failure on production to test notifications.
 
@@ -60,7 +61,7 @@ Before v0.1.0 is promoted to `stable`, attach evidence for an isolated restore d
 
 ## Scheduled encrypted backup workflow
 
-The repository includes `.github/workflows/database-backup.yml`, which runs manually or daily at 02:15 UTC. Configure these repository Actions secrets first:
+The repository includes `.github/workflows/database-backup.yml`, which runs manually or daily at 02:15 UTC. `APIVAULT_BACKUP_AGE_RECIPIENT` is always required. The database settings come from the existing `DATABASE_URL` secret unless you configure all of the dedicated `APIVAULT_BACKUP_PG*` secrets:
 
 - `APIVAULT_BACKUP_PGHOST`
 - `APIVAULT_BACKUP_PGPORT` (optional; defaults to 5432)

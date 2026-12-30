@@ -92,7 +92,8 @@ jobs:
         working-directory: services/catalogue-importer
         run: |
           set -euo pipefail
-          for offset in 0 500 1000 1500 2000; do
+          total="$(jq -er '.processed' "$RUNNER_TEMP/apivault-discovery-triage.json")"
+          for ((offset = 0; offset < total; offset += 500)); do
             page="$((offset / 500 + 1))"
             output="$RUNNER_TEMP/apivault-review-pack-page-$page.json"
             go run ./cmd/catalogue-review-pack \
