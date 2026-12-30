@@ -1,5 +1,41 @@
 # Changelog
 
+## [Unreleased]
+
+## [0.4.1] - 2026-12-30
+
+### Added
+- Browse more than 2,000 unverified discovery leads at `/discover` and through the read-only discovery API, kept separate from verified APIs.
+- Verify and publish catalogue records automatically when official evidence, live HTTPS, provider-domain and duplicate checks all pass.
+- Research and stage high-priority discovery leads for maintainer review.
+- Let maintainers attest official homepage and documentation sources in batches of up to 25 from the verification queue. Attestation records a revision and never publishes; the automated verifier still runs its own checks.
+- Page through the whole verification queue instead of stopping at 200 records, and count it from the database.
+- Summarise published and held records, with hold reasons, in each automated verification run.
+- Validate the syntax of every GitHub Actions workflow YAML file during repository hygiene checks.
+- Add a manually gated isolated PostgreSQL restore-drill workflow with explicit target confirmation and migration-history validation.
+- Add scheduled CodeQL static analysis for JavaScript/TypeScript and Go on development and release branches.
+- Add scheduled encrypted PostgreSQL backup and reproducible catalogue release-count workflows for v0.5.0 readiness.
+
+### Changed
+- Redesign the public site and admin console with a new dark interface and responsive navigation.
+- Run database migrations once per hosted deploy, retrying short lock timeouts.
+
+### Fixed
+- Wait for the sleeping hosted instance to wake before the uptime check and automated verification, instead of failing on HTTP 429.
+- Stop discovery imports from overwriting verified or attested records. A staging import had removed official sources from eight published APIs and hidden them.
+- Keep the container on Node.js 24, matching `.nvmrc` and the supported engine range.
+- Build discovery review pages for every lead instead of a fixed 2,500.
+- Report the weekly catalogue count as a warning while it is below 1,000. The manual `enforce_1000` gate still fails.
+- Let the backup workflow use the existing `DATABASE_URL` secret when dedicated backup credentials are not set.
+- Accept API submissions, profile changes and API key changes from the hosted site. The same-origin check compared browsers against the server's internal address and rejected them all.
+- Run browser tests again on current GitHub runners by updating Playwright, and run them for every application change.
+- Update `cross-spawn` to clear its command-injection advisories.
+
+### Known limitations
+- This is a 0.x prerelease, not a general-availability launch.
+- Short-lived encrypted CI artifacts are staging only and do not satisfy durable off-site backup or restore-drill acceptance.
+- The 1,000-API gate remains open until a generated report and human curation review prove at least 1,000 distinct eligible APIs.
+
 ## [0.4.0] - 2026-11-10
 
 ### Added

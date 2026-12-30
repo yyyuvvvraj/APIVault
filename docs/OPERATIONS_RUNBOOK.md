@@ -8,7 +8,7 @@ This runbook describes operational controls expected for a hosted v0.1 deploymen
 2. For an independent encrypted export, install PostgreSQL client tools and [age](https://age-encryption.org/). Supply connection details through environment variables or a secret manager; use a PostgreSQL passfile with mode 0600 for the password. Never place passwords in shell arguments or commit them.
 3. Create an age recipient and keep the matching identity offline or in an approved secret manager.
 4. Run `scripts/backup-postgres.sh` with `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`, `PGPASSFILE`, `PGSSLMODE=require`, and `BACKUP_ENCRYPTION_RECIPIENT`. Optional settings: `BACKUP_DIR` and `BACKUP_RETENTION_DAYS`.
-5. Store encrypted backup files in access-controlled off-host storage. The script's local directory is only a staging location; it is not an off-site backup.
+5. Store encrypted backup files outside the database host. The script's local directory is only a staging location; keep an offline encrypted copy for retention beyond the temporary Actions artifact window.
 6. Record backup timestamp, database branch, file checksum, storage location, and operator. Do not record credentials.
 
 ## Restore drill
@@ -34,6 +34,7 @@ This runbook describes operational controls expected for a hosted v0.1 deploymen
 - `GET /api/health/ready` checks application-to-database readiness. A 200 means the check passed at that instant; it is not an uptime guarantee.
 - `GET /api/ops/metrics` exposes process-local Prometheus metrics and requires `APIVAULT_METRICS_TOKEN`. Process-local metrics reset on restart and are not a substitute for centralized collection.
 - Configure the repository variable `APIVAULT_BASE_URL` with the hosted origin to enable the scheduled/manual GitHub Actions smoke check in `.github/workflows/uptime-check.yml`.
+- The free hosted instance sleeps when idle, and Render can answer shared CI addresses with HTTP 429 while it is asleep. `scripts/wake-hosted-app.sh` waits up to seven minutes for readiness before the uptime check and automated verification, and logs the response headers of each failed attempt.
 - GitHub Actions failures are a supplementary signal only. Configure an external uptime monitor, centralized logs/metrics retention, and a paging/alert destination with a named owner before public production use.
 - Test alert delivery by deliberately using a non-production endpoint or test alert. Do not induce failure on production to test notifications.
 
@@ -56,3 +57,66 @@ This runbook describes operational controls expected for a hosted v0.1 deploymen
 ## Release operations evidence
 
 Before v0.1.0 is promoted to `stable`, attach evidence for an isolated restore drill, external monitor/alert delivery, trusted proxy configuration, CSP review, and a hosted smoke check on the exact candidate.
+
+
+## Scheduled encrypted backup workflow
+
+The repository includes `.github/workflows/database-backup.yml`, which runs manually or daily at 02:15 UTC. `APIVAULT_BACKUP_AGE_RECIPIENT` is always required. The database settings come from the existing `DATABASE_URL` secret unless you configure all of the dedicated `APIVAULT_BACKUP_PG*` secrets:
+
+- `APIVAULT_BACKUP_PGHOST`
+- `APIVAULT_BACKUP_PGPORT` (optional; defaults to 5432)
+- `APIVAULT_BACKUP_PGUSER`
+- `APIVAULT_BACKUP_PGDATABASE`
+- `APIVAULT_BACKUP_PGPASSFILE` (one PostgreSQL passfile line: `host:port:database:username:password`)
+- `APIVAULT_BACKUP_AGE_RECIPIENT` (public age recipient; keep the matching private identity outside Actions)
+
+The workflow uses PostgreSQL 18 client tools, requires TLS, encrypts the dump with age, and uploads only the encrypted file as a GitHub Actions artifact retained for 14 days. This is temporary convenience storage, not durable off-site storage or a substitute for provider-native backups. Download and retain an encrypted offline copy if longer retention is needed. Never upload the age identity or an unencrypted dump.
+
+## Reproducible catalogue release count
+
+Run `npm run catalogue:report` with a read-only database connection to produce JSON evidence with timestamp, eligible count, exclusions, and category/provider breakdown. The report mechanically requires ACTIVE + VERIFIED + published records, provider, category, and official HTTPS source evidence, and deduplicates normalized provider/name pairs. Human review must still exclude mirrors, aliases, endpoint-only records, versions, and records whose provider terms do not permit inclusion.
+
+The manual `.github/workflows/catalogue-release-report.yml` workflow produces a 90-day evidence artifact. Configure `APIVAULT_REPORT_DATABASE_URL` as a read-only repository secret. Set `enforce_1000` to true when evaluating a release candidate; the workflow then fails if fewer than 1,000 eligible records are present.
+
+
+## External uptime alert webhook
+
+The hosted uptime workflow can notify an operator-controlled webhook after a failed smoke check. Configure the repository Actions secret `APIVAULT_ALERT_WEBHOOK_URL`; optionally configure `APIVAULT_ALERT_WEBHOOK_TOKEN` for bearer authentication. The receiver must accept a JSON POST containing `text`, `status`, `repository`, `workflow`, `run_url`, and `base_url`.
+
+Run the workflow manually with `send_test_alert=true` to test delivery without intentionally breaking the hosted service. A successful HTTP response proves only that the receiver accepted the request; record that the named operator actually received and acknowledged the notification. If the webhook secret is absent, the notification job warns and skips sending.
+
+
+## Free-tier encrypted backup artifacts
+
+The scheduled workflow `.github/workflows/database-backup.yml` runs manually or daily at 02:15 UTC. It creates a PostgreSQL custom-format dump, encrypts it with age, and uploads only the encrypted file as a GitHub Actions artifact retained for 14 days. No AWS account, S3 bucket, cloud access key, or paid object-storage service is required.
+
+Configure these repository Actions secrets:
+
+- `APIVAULT_BACKUP_PGHOST`
+- `APIVAULT_BACKUP_PGPORT` (optional; defaults to 5432)
+- `APIVAULT_BACKUP_PGUSER`
+- `APIVAULT_BACKUP_PGDATABASE`
+- `APIVAULT_BACKUP_PGPASSFILE` (one PostgreSQL passfile line)
+- `APIVAULT_BACKUP_AGE_RECIPIENT` (public age recipient; keep the matching private identity offline)
+
+Download the encrypted artifact from the workflow run and retain a separate offline copy if longer retention is needed. GitHub Actions artifacts are temporary storage with plan-dependent usage limits; they are not durable off-site backups or a substitute for provider-native recovery. Do not claim long-term backup retention based on these artifacts alone. Never upload the age private identity or an unencrypted dump.
+
+
+## Automated isolated restore drill
+
+The manual workflow `.github/workflows/restore-drill.yml` downloads the encrypted backup artifact from a prior GitHub Actions backup run, restores it into an explicitly configured isolated database, and validates successful Prisma migration history. It uses GitHub's artifact service only; no S3 integration or paid storage is required. Artifacts expire after 14 days, so use a recent backup run.
+
+Run the scheduled/manual backup workflow first. Then run the restore workflow with its `backup_run_id` input set to the numeric ID of that successful backup run and `confirm_isolated_target=true`.
+
+Configure these repository secrets:
+
+- `APIVAULT_RESTORE_PGHOST`
+- `APIVAULT_RESTORE_PGUSER`
+- `APIVAULT_RESTORE_PGDATABASE` (disposable non-production database)
+- `APIVAULT_RESTORE_PGPORT` (optional; defaults to 5432)
+- `APIVAULT_RESTORE_PGPASSFILE` (one PostgreSQL passfile line)
+- `APIVAULT_RESTORE_AGE_IDENTITY` (private age identity; never commit or upload)
+
+Configure repository variables `APIVAULT_RESTORE_ALLOWED_HOST` and `APIVAULT_RESTORE_ALLOWED_DATABASE` to exactly match the independently verified disposable target. The workflow fails closed on any mismatch and rejects database names containing production markers. Validate representative row counts, application readiness, and account/key ownership manually; inspect and clean up the isolated target after the drill.
+
+This workflow proves a restore only when a real run succeeds and its data/application checks are reviewed. A migration-history query alone is insufficient. GitHub artifact retention is temporary; maintain an offline encrypted copy for longer-term recovery.

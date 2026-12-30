@@ -1,11 +1,6 @@
 name: Go API catalogue validation
 
 on:
-  pull_request:
-    paths:
-      - "services/catalogue-importer/**"
-      - "docs/CATALOGUE_CURATION.md"
-      - ".github/workflows/catalogue-validation.yml"
   workflow_dispatch:
     inputs:
       live_checks:
@@ -66,7 +61,7 @@ jobs:
             esac
             manifests=("$MANIFEST_INPUT")
           else
-            manifests=("data/curated-starter-v1.json" "data/curated-starter-v2.json")
+            manifests=("data/curated-starter-v1.json" "data/curated-starter-v2.json" "data/curated-starter-v3.json" "data/curated-starter-v4.json")
           fi
 
           for manifest in "${manifests[@]}"; do

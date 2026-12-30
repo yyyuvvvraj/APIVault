@@ -1,0 +1,160 @@
+name: Free-tier isolated PostgreSQL restore drill
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_run_id:
+        description: GitHub Actions run ID that created the encrypted backup artifact
+        required: true
+        type: string
+      confirm_isolated_target:
+        description: Confirm the configured target is an isolated, disposable non-production database
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: apivault-isolated-restore-drill
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    name: Restore encrypted backup into isolated PostgreSQL
+    if: ${{ inputs.confirm_isolated_target == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Validate isolated restore configuration
+        env:
+          BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
+          PGHOST: ${{ secrets.APIVAULT_RESTORE_PGHOST }}
+          RESTORE_ALLOWED_HOST: ${{ vars.APIVAULT_RESTORE_ALLOWED_HOST }}
+          PGUSER: ${{ secrets.APIVAULT_RESTORE_PGUSER }}
+          PGDATABASE: ${{ secrets.APIVAULT_RESTORE_PGDATABASE }}
+          RESTORE_ALLOWED_DATABASE: ${{ vars.APIVAULT_RESTORE_ALLOWED_DATABASE }}
+          PGPASSFILE_CONTENT: ${{ secrets.APIVAULT_RESTORE_PGPASSFILE }}
+          AGE_IDENTITY: ${{ secrets.APIVAULT_RESTORE_AGE_IDENTITY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in BACKUP_RUN_ID PGHOST RESTORE_ALLOWED_HOST PGUSER PGDATABASE RESTORE_ALLOWED_DATABASE PGPASSFILE_CONTENT AGE_IDENTITY; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required restore configuration: $name"
+              exit 1
+            fi
+          done
+          if [[ ! "$BACKUP_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::backup_run_id must be a numeric GitHub Actions run ID."
+            exit 1
+          fi
+          if [[ "$PGHOST" != "$RESTORE_ALLOWED_HOST" ]]; then
+            echo "::error::PGHOST does not exactly match APIVAULT_RESTORE_ALLOWED_HOST. Refusing to connect."
+            exit 1
+          fi
+          if [[ "$PGDATABASE" != "$RESTORE_ALLOWED_DATABASE" ]]; then
+            echo "::error::PGDATABASE does not exactly match APIVAULT_RESTORE_ALLOWED_DATABASE. Refusing to connect."
+            exit 1
+          fi
+          if [[ "$PGDATABASE" =~ [Pp][Rr][Oo][Dd] ]]; then
+            echo "::error::Refusing a database name containing a production marker."
+            exit 1
+          fi
+
+      - name: Download encrypted backup from GitHub Actions artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: apivault-encrypted-postgres-backup-${{ inputs.backup_run_id }}
+          run-id: ${{ inputs.backup_run_id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/apivault-restore/artifact
+
+      - name: Prepare isolated restore credentials and verify backup
+        env:
+          PGPASSFILE_CONTENT: ${{ secrets.APIVAULT_RESTORE_PGPASSFILE }}
+          AGE_IDENTITY: ${{ secrets.APIVAULT_RESTORE_AGE_IDENTITY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$RUNNER_TEMP/apivault-restore"
+          mapfile -t backups < <(find "$RUNNER_TEMP/apivault-restore/artifact" -maxdepth 2 -type f -name 'apivault-*.dump.age')
+          if (( ${#backups[@]} != 1 )); then
+            echo "::error::Expected exactly one encrypted PostgreSQL backup artifact."
+            exit 1
+          fi
+          cp "${backups[0]}" "$RUNNER_TEMP/apivault-restore/backup.dump.age"
+          printf '%s' "$PGPASSFILE_CONTENT" > "$RUNNER_TEMP/apivault-restore/pgpass"
+          printf '%s' "$AGE_IDENTITY" > "$RUNNER_TEMP/apivault-restore/age-identity"
+          chmod 600 "$RUNNER_TEMP/apivault-restore/backup.dump.age" "$RUNNER_TEMP/apivault-restore/pgpass" "$RUNNER_TEMP/apivault-restore/age-identity"
+          sha256sum "$RUNNER_TEMP/apivault-restore/backup.dump.age" | tee "$RUNNER_TEMP/apivault-restore/backup.sha256"
+
+      - name: Restore and validate migration history
+        env:
+          PGHOST: ${{ secrets.APIVAULT_RESTORE_PGHOST }}
+          PGPORT: ${{ secrets.APIVAULT_RESTORE_PGPORT }}
+          PGUSER: ${{ secrets.APIVAULT_RESTORE_PGUSER }}
+          PGDATABASE: ${{ secrets.APIVAULT_RESTORE_PGDATABASE }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${PGPORT:=5432}"
+          docker run --rm --network host \
+            -e RESTORE_TARGET=isolated \
+            -e BACKUP_FILE=/backup/backup.dump.age \
+            -e BACKUP_AGE_IDENTITY=/run/secrets/age-identity \
+            -e PGHOST -e PGPORT -e PGUSER -e PGDATABASE \
+            -e PGPASSFILE=/run/secrets/pgpass \
+            -e PGSSLMODE=require \
+            -v "$RUNNER_TEMP/apivault-restore:/backup" \
+            -v "$RUNNER_TEMP/apivault-restore/age-identity:/run/secrets/age-identity:ro" \
+            -v "$RUNNER_TEMP/apivault-restore/pgpass:/run/secrets/pgpass:ro" \
+            -v "$GITHUB_WORKSPACE/scripts:/scripts:ro" \
+            postgres:18-bookworm bash -ec '
+              apt-get update -qq
+              apt-get install -y --no-install-recommends age >/dev/null
+              bash /scripts/restore-postgres.sh
+              psql --no-psqlrc --tuples-only --no-align --host="$PGHOST" --port="$PGPORT" --username="$PGUSER" --dbname="$PGDATABASE" \
+                --command="SELECT COUNT(*) FROM \"_prisma_migrations\" WHERE \"finished_at\" IS NOT NULL AND \"rolled_back_at\" IS NULL" \
+                > /backup/migration-count.txt
+              test "$(cat /backup/migration-count.txt)" -gt 0
+              echo "Migration history validated: $(cat /backup/migration-count.txt) successful migrations."
+            '
+
+      - name: Publish non-sensitive restore evidence
+        if: always()
+        env:
+          BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
+        shell: bash
+        run: |
+          {
+            echo "## Isolated restore drill"
+            echo "- Backup workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$BACKUP_RUN_ID"
+            if [[ -f "$RUNNER_TEMP/apivault-restore/backup.sha256" ]]; then
+              echo "- Downloaded backup checksum:"
+              cat "$RUNNER_TEMP/apivault-restore/backup.sha256"
+            fi
+            if [[ -f "$RUNNER_TEMP/apivault-restore/migration-count.txt" ]]; then
+              echo "- Successful migration records: $(cat "$RUNNER_TEMP/apivault-restore/migration-count.txt")"
+            fi
+            echo "- This workflow does not delete the restored database; an operator must inspect and clean up the isolated target."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload restore evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: apivault-restore-drill-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/apivault-restore/backup.sha256
+            ${{ runner.temp }}/apivault-restore/migration-count.txt
+          if-no-files-found: ignore
+          retention-days: 30
