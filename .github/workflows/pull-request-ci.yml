@@ -51,6 +51,8 @@ jobs:
             browser:
               - 'tests/e2e/**'
               - 'playwright.config.*'
+              - 'src/**'
+              - '.github/workflows/pull-request-ci.yml'
             workflow:
               - '.github/workflows/**'
             docs:
@@ -232,8 +234,11 @@ jobs:
 
       - name: Install Playwright and run browser tests
         if: steps.changes.outputs.browser == 'true'
+        env:
+          # Must match BETTER_AUTH_URL: sign-in rejects any other origin.
+          PLAYWRIGHT_BASE_URL: http://localhost:3000
         run: |
-          npm install --no-save @playwright/test@1.56.1
+          npm install --no-save @playwright/test@1.66.1
           npx playwright install --with-deps chromium
           npx playwright test
 

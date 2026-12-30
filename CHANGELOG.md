@@ -19,6 +19,9 @@
 - Build discovery review pages for every lead instead of a fixed 2,500.
 - Report the weekly catalogue count as a warning while it is below 1,000. The manual `enforce_1000` gate still fails.
 - Let the backup workflow use the existing `DATABASE_URL` secret when dedicated backup credentials are not set.
+- Accept API submissions, profile changes and API key changes from the hosted site. The same-origin check compared browsers against the server's internal address and rejected them all.
+- Run browser tests again on current GitHub runners by updating Playwright, and run them for every application change.
+- Update `cross-spawn` to clear its command-injection advisories.
 
 ### Notes
 - Backup automation requires owner-configured secrets; short-lived encrypted CI artifacts are staging only and do not satisfy durable off-site backup or restore-drill acceptance.

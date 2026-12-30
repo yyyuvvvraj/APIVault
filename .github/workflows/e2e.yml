@@ -71,7 +71,7 @@ jobs:
           exit 1
       - name: Install Playwright browser
         run: |
-          npm install --no-save @playwright/test@1.56.1
+          npm install --no-save @playwright/test@1.66.1
           npx playwright install --with-deps chromium
       - name: Run browser tests
         run: npx playwright test
