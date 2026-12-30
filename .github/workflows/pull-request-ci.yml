@@ -38,6 +38,7 @@ jobs:
               - 'tests/unit/**'
               - 'tests/integration/**'
               - 'package.json'
+              - 'Dockerfile'
               - 'package-lock.json'
               - 'next.config.*'
               - 'tsconfig.json'
@@ -143,7 +144,7 @@ jobs:
         run: python3 -m unittest discover -s scripts/tests -p "test_*.py" -v
 
       - name: Start PostgreSQL for application checks
-        if: steps.changes.outputs.application == 'true' || steps.changes.outputs.browser == 'true'
+        if: steps.changes.outputs.application == 'true' || steps.changes.outputs.browser == 'true' || steps.changes.outputs.importer == 'true'
         run: |
           docker run --detach --name apivault-ci-postgres \
             --publish 5432:5432 \
@@ -159,18 +160,18 @@ jobs:
           exit 1
 
       - name: Set up Node.js
-        if: steps.changes.outputs.application == 'true' || steps.changes.outputs.browser == 'true'
+        if: steps.changes.outputs.application == 'true' || steps.changes.outputs.browser == 'true' || steps.changes.outputs.importer == 'true'
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
 
       - name: Install Node dependencies
-        if: steps.changes.outputs.application == 'true' || steps.changes.outputs.browser == 'true'
+        if: steps.changes.outputs.application == 'true' || steps.changes.outputs.browser == 'true' || steps.changes.outputs.importer == 'true'
         run: npm ci --no-audit --no-fund
 
       - name: Generate Prisma and auth schema
-        if: steps.changes.outputs.application == 'true' || steps.changes.outputs.browser == 'true'
+        if: steps.changes.outputs.application == 'true' || steps.changes.outputs.browser == 'true' || steps.changes.outputs.importer == 'true'
         env:
           DATABASE_URL: postgresql://apivault:apivault@localhost:5432/apivault?schema=public
           BETTER_AUTH_SECRET: ci-only-secret-not-used-for-real-sessions-1234567890
@@ -180,6 +181,13 @@ jobs:
           npx auth@latest generate --adapter prisma --dialect postgresql --yes
           npm run db:generate
           npm run db:deploy
+
+      - name: Test catalogue importer against migrated PostgreSQL
+        if: steps.changes.outputs.importer == 'true'
+        working-directory: services/catalogue-importer
+        env:
+          APIVAULT_TEST_DATABASE_URL: postgresql://apivault:apivault@localhost:5432/apivault?sslmode=disable
+        run: go test -race -run Postgres -count=1 -v ./internal/catalogue
 
       - name: Run application tests, lint, typecheck and build
         if: steps.changes.outputs.application == 'true'

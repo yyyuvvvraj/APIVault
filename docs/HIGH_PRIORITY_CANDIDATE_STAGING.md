@@ -21,7 +21,8 @@ importer dry run, then imports in resumable batches of 100.
   provider ownership.
 - Featured records, duplicate slugs, duplicate provider homepage hosts,
   missing categories/auth classification, and non-HTTPS evidence are rejected.
-- Existing importer protections for already-verified records remain in force.
+- Records that are already verified, or that have an attested official source, are
+  skipped unchanged.
 - No verifier or publication endpoint is called.
 - The admin verification queue is where a maintainer inspects each staged API,
   confirms official ownership and API-specific metadata, and records the review.
