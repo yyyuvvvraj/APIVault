@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -39,7 +40,57 @@ func Import(ctx context.Context, pool *pgxpool.Pool, file File) error {
 	return nil
 }
 
+// hasReviewedEvidence reports whether a maintainer or the verifier has already
+// accepted evidence for this slug. The row lock keeps a concurrent attestation
+// from landing between this check and the source replacement below.
+func hasReviewedEvidence(ctx context.Context, tx pgx.Tx, slug string) (bool, error) {
+	var apiID string
+	var verified bool
+	err := tx.QueryRow(ctx, `
+		SELECT "id"::text, "verificationStatus" = 'VERIFIED'::"VerificationStatus"
+		FROM "Api" WHERE "slug" = $1 FOR UPDATE
+	`, slug).Scan(&apiID, &verified)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("check reviewed evidence: %w", err)
+	}
+	if verified {
+		return true, nil
+	}
+	var attested bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM "ApiSource" WHERE "apiId" = $1::uuid AND "isOfficial")
+	`, apiID).Scan(&attested); err != nil {
+		return false, fmt.Errorf("check attested sources: %w", err)
+	}
+	return attested, nil
+}
+
+func assertsOfficialSource(api API) bool {
+	for _, source := range api.Sources {
+		if source.IsOfficial {
+			return true
+		}
+	}
+	return false
+}
+
 func importAPI(ctx context.Context, tx pgx.Tx, api API, now time.Time) error {
+	// Discovery manifests carry unreviewed links only. They may add or refresh
+	// candidates, but must never overwrite a record someone already reviewed:
+	// doing so would drop its official sources and hide it from the catalogue.
+	if !assertsOfficialSource(api) {
+		reviewed, err := hasReviewedEvidence(ctx, tx, api.Slug)
+		if err != nil {
+			return err
+		}
+		if reviewed {
+			return nil
+		}
+	}
+
 	providerUUID, err := newUUID()
 	if err != nil {
 		return err
@@ -133,6 +184,13 @@ func importAPI(ctx context.Context, tx pgx.Tx, api API, now time.Time) error {
 		`, apiID, method.Method, nullable(method.Details)); err != nil {
 			return fmt.Errorf("insert authentication method %q: %w", method.Method, err)
 		}
+	}
+
+	// The manifest is the source of truth for evidence references. Replace
+	// the complete set so corrected records cannot retain stale or unreachable
+	// documentation, terms, pricing, or homepage URLs from earlier imports.
+	if _, err := tx.Exec(ctx, `DELETE FROM "ApiSource" WHERE "apiId" = $1::uuid`, apiID); err != nil {
+		return fmt.Errorf("replace API source evidence: %w", err)
 	}
 
 	for _, source := range api.Sources {

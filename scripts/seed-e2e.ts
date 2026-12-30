@@ -1,6 +1,6 @@
 import { getPrisma } from "../src/lib/db";
 import { auth } from "../src/lib/auth";
-import { SubmissionKind, SubmissionStatus, SourceKind } from "../src/generated/prisma/client";
+import { AuthMethod, SubmissionKind, SubmissionStatus, SourceKind, VerificationStatus } from "../src/generated/prisma/client";
 
 const prisma = getPrisma();
 
@@ -93,6 +93,28 @@ async function main() {
       },
     },
   });
+
+  // One fixture per Playwright attempt: attesting a record is not repeatable.
+  for (const slug of ["e2e-attestation", "e2e-attestation-retry"]) {
+    const homepageUrl = `https://${slug}.example.test`;
+    await prisma.api.create({
+      data: {
+        slug,
+        name: slug === "e2e-attestation" ? "E2E Attestation First API" : "E2E Attestation Retry API",
+        summary: "A staged fixture whose sources await maintainer attestation.",
+        provider: { create: { slug: `${slug}-provider`, name: `${slug} provider` } },
+        homepageUrl,
+        documentationUrl: `${homepageUrl}/docs`,
+        verificationStatus: VerificationStatus.PENDING_REVIEW,
+        categories: { create: [{ categoryId: category.id }] },
+        authMethods: { create: [{ method: AuthMethod.UNKNOWN }] },
+        sources: { create: [
+          { sourceKind: SourceKind.OFFICIAL_HOMEPAGE, url: homepageUrl },
+          { sourceKind: SourceKind.DOCUMENTATION, url: `${homepageUrl}/docs` },
+        ] },
+      },
+    });
+  }
 
   const email = process.env.E2E_USER_EMAIL;
   const password = process.env.E2E_USER_PASSWORD;

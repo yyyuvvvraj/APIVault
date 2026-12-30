@@ -1,0 +1,118 @@
+name: Catalogue discovery leads
+
+on:
+  schedule:
+    - cron: "31 4 * * 1"
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - ".github/workflows/catalogue-discovery.yml"
+      - "services/catalogue-importer/cmd/catalogue-discover/**"
+      - "services/catalogue-importer/cmd/catalogue-triage/**"
+      - "services/catalogue-importer/cmd/catalogue-review-pack/**"
+      - "services/catalogue-importer/internal/discovery/**"
+      - "services/catalogue-importer/internal/triage/**"
+      - "services/catalogue-importer/internal/reviewpack/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalogue-discovery-leads-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    name: Extract, triage and page discovery leads
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout APIVault
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: services/catalogue-importer/go.mod
+          cache-dependency-path: services/catalogue-importer/go.sum
+
+      - name: Resolve immutable upstream revision
+        id: upstream
+        run: |
+          set -euo pipefail
+          revision="$(curl --fail --silent --show-error --retry 3 \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/public-apis/public-apis/commits?path=README.md&per_page=1" \
+            | jq -er '.[0].sha')"
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          echo "Pinned public-apis source revision: $revision"
+
+      - name: Download pinned directory snapshot
+        env:
+          SOURCE_REVISION: ${{ steps.upstream.outputs.revision }}
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --retry 3 \
+            "https://raw.githubusercontent.com/public-apis/public-apis/$SOURCE_REVISION/README.md" \
+            -o "$RUNNER_TEMP/public-apis-README.md"
+          test -s "$RUNNER_TEMP/public-apis-README.md"
+
+      - name: Test discovery and triage
+        working-directory: services/catalogue-importer
+        run: go test ./...
+
+      - name: Extract discovery-only leads
+        working-directory: services/catalogue-importer
+        env:
+          SOURCE_REVISION: ${{ steps.upstream.outputs.revision }}
+        run: |
+          set -euo pipefail
+          go run ./cmd/catalogue-discover \
+            -input "$RUNNER_TEMP/public-apis-README.md" \
+            -directory-url "https://github.com/public-apis/public-apis" \
+            -revision "$SOURCE_REVISION" \
+            -output "$RUNNER_TEMP/apivault-discovery-leads.json"
+          jq '{generatedAt, total, notice}' "$RUNNER_TEMP/apivault-discovery-leads.json"
+          jq -r '.candidates | group_by(.category)[] | "\(.[0].category): \(length)"' \
+            "$RUNNER_TEMP/apivault-discovery-leads.json" | sort
+
+      - name: Normalize and triage discovery leads
+        working-directory: services/catalogue-importer
+        run: |
+          set -euo pipefail
+          go run ./cmd/catalogue-triage \
+            -input "$RUNNER_TEMP/apivault-discovery-leads.json" \
+            -output "$RUNNER_TEMP/apivault-discovery-triage.json"
+          jq '{sourceTotal, processed, rejected, exactUrlDuplicateGroups, sharedHostnameGroups, duplicateNameGroups, unmappedCategory, removedTrackingParameters, categoryBreakdown, notice}' \
+            "$RUNNER_TEMP/apivault-discovery-triage.json"
+
+      - name: Build all paginated reviewer research queue pages
+        working-directory: services/catalogue-importer
+        run: |
+          set -euo pipefail
+          total="$(jq -er '.processed' "$RUNNER_TEMP/apivault-discovery-triage.json")"
+          for ((offset = 0; offset < total; offset += 500)); do
+            page="$((offset / 500 + 1))"
+            output="$RUNNER_TEMP/apivault-review-pack-page-$page.json"
+            go run ./cmd/catalogue-review-pack \
+              -input "$RUNNER_TEMP/apivault-discovery-triage.json" \
+              -offset "$offset" -limit 500 \
+              -output "$output"
+            jq '{sourceTotal, offset, limit, returned, hasMore, priorityCounts, categoryCounts, notice}' "$output"
+          done
+          jq -s '[.[] | .candidates[]] | length' \
+            "$RUNNER_TEMP"/apivault-review-pack-page-*.json | \
+            grep -qx "$(jq '.processed' "$RUNNER_TEMP/apivault-discovery-triage.json")"
+
+      - name: Upload discovery, triage and every reviewer queue page
+        uses: actions/upload-artifact@v7
+        with:
+          name: apivault-discovery-leads-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/apivault-discovery-leads.json
+            ${{ runner.temp }}/apivault-discovery-triage.json
+            ${{ runner.temp }}/apivault-review-pack-page-*.json
+          if-no-files-found: error
+          retention-days: 30

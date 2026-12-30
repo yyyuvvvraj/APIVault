@@ -1,0 +1,101 @@
+name: Free-tier encrypted PostgreSQL backup
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "15 2 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apivault-database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Create encrypted PostgreSQL backup artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Validate backup configuration
+        id: config
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PGHOST: ${{ secrets.APIVAULT_BACKUP_PGHOST }}
+          PGUSER: ${{ secrets.APIVAULT_BACKUP_PGUSER }}
+          PGDATABASE: ${{ secrets.APIVAULT_BACKUP_PGDATABASE }}
+          PGPASSFILE_CONTENT: ${{ secrets.APIVAULT_BACKUP_PGPASSFILE }}
+          BACKUP_ENCRYPTION_RECIPIENT: ${{ secrets.APIVAULT_BACKUP_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$BACKUP_ENCRYPTION_RECIPIENT" ]]; then
+            echo "::error::Set the APIVAULT_BACKUP_AGE_RECIPIENT secret to an age public key. Without it no backup can be made."
+            exit 1
+          fi
+          if [[ -n "$PGHOST" && -n "$PGUSER" && -n "$PGDATABASE" && -n "$PGPASSFILE_CONTENT" ]]; then
+            echo "source=dedicated" >> "$GITHUB_OUTPUT"
+          elif [[ -z "$PGHOST$PGUSER$PGDATABASE$PGPASSFILE_CONTENT" && -n "$DATABASE_URL" ]]; then
+            echo "source=database-url" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Set all APIVAULT_BACKUP_PG* secrets, or none of them together with DATABASE_URL."
+            exit 1
+          fi
+
+      - name: Prepare isolated backup workspace
+        run: install -d -m 700 "$RUNNER_TEMP/apivault-backups"
+
+      - name: Use dedicated backup credentials
+        if: steps.config.outputs.source == 'dedicated'
+        env:
+          PGPASSFILE_CONTENT: ${{ secrets.APIVAULT_BACKUP_PGPASSFILE }}
+          BACKUP_PGHOST: ${{ secrets.APIVAULT_BACKUP_PGHOST }}
+          BACKUP_PGPORT: ${{ secrets.APIVAULT_BACKUP_PGPORT }}
+          BACKUP_PGUSER: ${{ secrets.APIVAULT_BACKUP_PGUSER }}
+          BACKUP_PGDATABASE: ${{ secrets.APIVAULT_BACKUP_PGDATABASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$PGPASSFILE_CONTENT" > "$RUNNER_TEMP/apivault-pgpass"
+          {
+            echo "PGHOST=$BACKUP_PGHOST"
+            echo "PGPORT=${BACKUP_PGPORT:-5432}"
+            echo "PGUSER=$BACKUP_PGUSER"
+            echo "PGDATABASE=$BACKUP_PGDATABASE"
+          } >> "$GITHUB_ENV"
+
+      - name: Derive backup credentials from DATABASE_URL
+        if: steps.config.outputs.source == 'database-url'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PGPASS_OUTPUT: ${{ runner.temp }}/apivault-pgpass
+        run: python3 scripts/derive_backup_env.py
+
+      - name: Dump and encrypt database
+        env:
+          BACKUP_ENCRYPTION_RECIPIENT: ${{ secrets.APIVAULT_BACKUP_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          docker run --rm --network host \
+            -e PGHOST -e PGPORT -e PGUSER -e PGDATABASE \
+            -e PGSSLMODE=require \
+            -e PGPASSFILE=/run/secrets/pgpass \
+            -e BACKUP_ENCRYPTION_RECIPIENT \
+            -e BACKUP_DIR=/backup \
+            -e BACKUP_RETENTION_DAYS=14 \
+            -v "$RUNNER_TEMP/apivault-pgpass:/run/secrets/pgpass:ro" \
+            -v "$RUNNER_TEMP/apivault-backups:/backup" \
+            -v "$GITHUB_WORKSPACE/scripts:/scripts:ro" \
+            postgres:18-bookworm bash -ec \
+            'apt-get update -qq && apt-get install -y --no-install-recommends age >/dev/null && bash /scripts/backup-postgres.sh'
+
+      - name: Upload encrypted backup artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: apivault-encrypted-postgres-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/apivault-backups/*.dump.age
+          if-no-files-found: error
+          retention-days: 14
