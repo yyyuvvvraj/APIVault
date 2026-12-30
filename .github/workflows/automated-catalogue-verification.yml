@@ -45,6 +45,11 @@ jobs:
             *) echo "::error::APIVAULT_INTERNAL_URL must use HTTPS"; exit 1 ;;
           esac
 
+      - name: Wait for the hosted app to wake
+        env:
+          APIVAULT_INTERNAL_URL: ${{ vars.APIVAULT_INTERNAL_URL }}
+        run: bash scripts/wake-hosted-app.sh "$APIVAULT_INTERNAL_URL"
+
       - name: Export pending catalogue records
         env:
           APIVAULT_INTERNAL_URL: ${{ vars.APIVAULT_INTERNAL_URL }}
@@ -101,6 +106,7 @@ jobs:
           APIVAULT_AUTO_VERIFY_SECRET: ${{ secrets.APIVAULT_AUTO_VERIFY_SECRET }}
         run: |
           set -euo pipefail
+          bash scripts/wake-hosted-app.sh "$APIVAULT_INTERNAL_URL"
           base="${APIVAULT_INTERNAL_URL%/}"
           curl --fail-with-body --silent --show-error \
             --retry 2 --retry-delay 5 \
@@ -112,6 +118,23 @@ jobs:
             -o "$RUNNER_TEMP/catalogue-auto-verify-decisions.json"
           jq '{approvedCount, heldCount, approved, held}' \
             "$RUNNER_TEMP/catalogue-auto-verify-decisions.json"
+
+      - name: Summarise what was published and what is blocked
+        if: steps.export.outputs.has_candidates == 'true'
+        run: |
+          set -euo pipefail
+          decisions="$RUNNER_TEMP/catalogue-auto-verify-decisions.json"
+          {
+            echo "## Catalogue verification"
+            jq -r '"Published: **\(.approvedCount)**, held: **\(.heldCount)**"' "$decisions"
+            echo
+            echo "| Held because | Records |"
+            echo "| --- | ---: |"
+            jq -r '[.held[].reason | split("; ")[]] | group_by(.) | map([.[0], length]) | sort_by(-.[1]) | .[:15][] | "| \(.[0] | gsub("[|\n]"; " ")) | \(.[1]) |"' "$decisions"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if jq -e '.approvedCount == 0 and .heldCount > 0' "$decisions" >/dev/null; then
+            echo "::warning::No records were published. A maintainer must attest official sources in /admin/review-queue before this job can publish them."
+          fi
 
       - name: Upload verification evidence
         if: always() && steps.export.outputs.has_candidates == 'true'

@@ -187,6 +187,32 @@ test("moderator records the full review lifecycle and approval keeps the API unp
   await expect(pendingApi).toContainText("Pending review");
 });
 
+test("administrator can attest staged sources without publishing the API", async ({ page }, testInfo) => {
+  const retryRun = testInfo.retry > 0;
+  const apiName = retryRun ? "E2E Attestation Retry API" : "E2E Attestation First API";
+  const apiSlug = retryRun ? "e2e-attestation-retry" : "e2e-attestation";
+
+  await page.goto("/admin/login");
+  await page.getByLabel("Email address").fill(adminEmail);
+  await page.getByLabel("Password").fill(adminPassword);
+  await page.getByRole("button", { name: "Sign in to APIVault" }).click();
+  await expect(page).toHaveURL(/\/admin(?:\?.*)?$/);
+
+  await page.goto("/admin/review-queue?view=attest");
+  const record = page.locator("article").filter({ hasText: apiName });
+  await record.getByRole("checkbox", { name: `Select ${apiName}` }).check();
+  await page.getByLabel("Attestation note").fill("Opened homepage and docs.");
+  await page.getByRole("checkbox", { name: /I opened the homepage and documentation/ }).check();
+  await page.getByRole("button", { name: "Attest selected sources" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "1 API attested" })).toBeVisible();
+  await expect(record).toHaveCount(0);
+
+  await page.goto(`/admin/apis/${apiSlug}/review`);
+  await expect(page.getByText("OFFICIAL HOMEPAGE · Official")).toBeVisible();
+  await expect(page.getByText("DOCUMENTATION · Official")).toBeVisible();
+  expect((await page.request.get(`/api/v1/apis/${apiSlug}`)).status()).toBe(404);
+});
+
 test("contributor can submit an API, track it privately, and control public profile visibility", async ({ page }, testInfo) => {
   const retryRun = testInfo.retry > 0;
   const userEmail = retryRun

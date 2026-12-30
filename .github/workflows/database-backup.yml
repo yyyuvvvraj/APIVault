@@ -22,7 +22,9 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Validate backup configuration
+        id: config
         env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           PGHOST: ${{ secrets.APIVAULT_BACKUP_PGHOST }}
           PGUSER: ${{ secrets.APIVAULT_BACKUP_PGUSER }}
           PGDATABASE: ${{ secrets.APIVAULT_BACKUP_PGDATABASE }}
@@ -30,32 +32,53 @@ jobs:
           BACKUP_ENCRYPTION_RECIPIENT: ${{ secrets.APIVAULT_BACKUP_AGE_RECIPIENT }}
         run: |
           set -euo pipefail
-          for name in PGHOST PGUSER PGDATABASE PGPASSFILE_CONTENT BACKUP_ENCRYPTION_RECIPIENT; do
-            if [[ -z "${!name}" ]]; then
-              echo "::error::Missing required repository secret for ${name}."
-              exit 1
-            fi
-          done
+          if [[ -z "$BACKUP_ENCRYPTION_RECIPIENT" ]]; then
+            echo "::error::Set the APIVAULT_BACKUP_AGE_RECIPIENT secret to an age public key. Without it no backup can be made."
+            exit 1
+          fi
+          if [[ -n "$PGHOST" && -n "$PGUSER" && -n "$PGDATABASE" && -n "$PGPASSFILE_CONTENT" ]]; then
+            echo "source=dedicated" >> "$GITHUB_OUTPUT"
+          elif [[ -z "$PGHOST$PGUSER$PGDATABASE$PGPASSFILE_CONTENT" && -n "$DATABASE_URL" ]]; then
+            echo "source=database-url" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Set all APIVAULT_BACKUP_PG* secrets, or none of them together with DATABASE_URL."
+            exit 1
+          fi
 
       - name: Prepare isolated backup workspace
+        run: install -d -m 700 "$RUNNER_TEMP/apivault-backups"
+
+      - name: Use dedicated backup credentials
+        if: steps.config.outputs.source == 'dedicated'
         env:
           PGPASSFILE_CONTENT: ${{ secrets.APIVAULT_BACKUP_PGPASSFILE }}
+          BACKUP_PGHOST: ${{ secrets.APIVAULT_BACKUP_PGHOST }}
+          BACKUP_PGPORT: ${{ secrets.APIVAULT_BACKUP_PGPORT }}
+          BACKUP_PGUSER: ${{ secrets.APIVAULT_BACKUP_PGUSER }}
+          BACKUP_PGDATABASE: ${{ secrets.APIVAULT_BACKUP_PGDATABASE }}
         run: |
           set -euo pipefail
-          install -d -m 700 "$RUNNER_TEMP/apivault-backups"
+          umask 077
           printf '%s' "$PGPASSFILE_CONTENT" > "$RUNNER_TEMP/apivault-pgpass"
-          chmod 600 "$RUNNER_TEMP/apivault-pgpass"
+          {
+            echo "PGHOST=$BACKUP_PGHOST"
+            echo "PGPORT=${BACKUP_PGPORT:-5432}"
+            echo "PGUSER=$BACKUP_PGUSER"
+            echo "PGDATABASE=$BACKUP_PGDATABASE"
+          } >> "$GITHUB_ENV"
+
+      - name: Derive backup credentials from DATABASE_URL
+        if: steps.config.outputs.source == 'database-url'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PGPASS_OUTPUT: ${{ runner.temp }}/apivault-pgpass
+        run: python3 scripts/derive_backup_env.py
 
       - name: Dump and encrypt database
         env:
-          PGHOST: ${{ secrets.APIVAULT_BACKUP_PGHOST }}
-          PGPORT: ${{ secrets.APIVAULT_BACKUP_PGPORT }}
-          PGUSER: ${{ secrets.APIVAULT_BACKUP_PGUSER }}
-          PGDATABASE: ${{ secrets.APIVAULT_BACKUP_PGDATABASE }}
           BACKUP_ENCRYPTION_RECIPIENT: ${{ secrets.APIVAULT_BACKUP_AGE_RECIPIENT }}
         run: |
           set -euo pipefail
-          : "${PGPORT:=5432}"
           docker run --rm --network host \
             -e PGHOST -e PGPORT -e PGUSER -e PGDATABASE \
             -e PGSSLMODE=require \

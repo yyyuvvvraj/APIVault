@@ -29,6 +29,20 @@ note identifying the automated policy version. Records that fail any gate remain
 unpublished and appear in the workflow's held/review report. No source text is
 scraped to invent pricing, rate limits, authentication, or other metadata.
 
+## Attesting staged records
+
+Staged discovery records arrive with every source marked as not official, so the
+verifier holds all of them until a maintainer attests ownership:
+
+1. Open **Admin → Verification → Needs attestation** (`/admin/review-queue?view=attest`).
+2. Open the homepage and documentation link of each API on the page.
+3. Select only the APIs whose links belong to the named provider, add a note, and
+   confirm. Up to 25 records can be attested together.
+
+Attestation marks those two sources as official, stamps the review date and writes
+a revision. It does not verify or publish. The next verification run applies every
+gate above and publishes the records that pass.
+
 ## Important limits
 
 Reachability and domain relationships are evidence signals, not cryptographic proof

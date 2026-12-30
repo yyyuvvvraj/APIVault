@@ -55,7 +55,7 @@ jobs:
       - name: Generate catalogue report
         env:
           DATABASE_URL: ${{ secrets.APIVAULT_REPORT_DATABASE_URL }}
-          ENFORCE_1000: ${{ github.event_name == 'schedule' || inputs.enforce_1000 }}
+          ENFORCE_1000: ${{ inputs.enforce_1000 == true }}
         run: |
           set -euo pipefail
           if [[ -z "$DATABASE_URL" ]]; then
@@ -72,6 +72,11 @@ jobs:
               eligibleCount: report.eligibleCount,
               excludedCount: report.excludedCount
             }, null, 2));
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+              `## Catalogue release count\n**${report.eligibleCount} / 1000** eligible (${report.totalRecords} records)\n`);
+            if (report.eligibleCount < 1000) {
+              console.log(`::warning::v0.5.0 catalogue gate is not met: ${report.eligibleCount} of 1,000 eligible APIs.`);
+            }
             if (process.env.ENFORCE_1000 === "true" && report.eligibleCount < 1000) {
               console.error("v0.5.0 catalogue gate failed: fewer than 1,000 eligible APIs.");
               process.exit(1);

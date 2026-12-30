@@ -4,8 +4,10 @@ set -Eeuo pipefail
 base="${APIVAULT_BASE_URL:?Set APIVAULT_BASE_URL to the hosted APIVault origin}"
 base="${base%/}"
 
-# Render Free instances may need time to resume after inactivity. Retry transient
-# connection failures/timeouts, but fail immediately on HTTP errors and bad payloads.
+# Free instances sleep when idle, so wait for the app before checking contracts.
+"$(dirname "${BASH_SOURCE[0]}")/wake-hosted-app.sh" "$base"
+
+# Retry transient request failures; bad payloads fail immediately.
 request() {
   local path="$1"
   local response_file

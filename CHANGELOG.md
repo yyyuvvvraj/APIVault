@@ -3,11 +3,20 @@
 ## [Unreleased]
 
 ### Added
+- Let maintainers attest official homepage and documentation sources in batches of up to 25 from the verification queue. Attestation records a revision and never publishes; the automated verifier still runs its own checks.
+- Page through the whole verification queue instead of stopping at 200 records, and count it from the database.
+- Summarise published and held records, with hold reasons, in each automated verification run.
 - Validate the syntax of every GitHub Actions workflow YAML file during repository hygiene checks.
 - Add a manually gated isolated PostgreSQL restore-drill workflow with explicit target confirmation and migration-history validation.
 - Add scheduled CodeQL static analysis for JavaScript/TypeScript and Go on development and release branches.
 - Add optional AWS OIDC-authenticated S3 off-site upload for encrypted PostgreSQL backups, with remote checksum verification and explicit unconfigured-state reporting.
 - Add scheduled encrypted PostgreSQL backup and reproducible catalogue release-count workflows for v0.5.0 readiness.
+
+### Fixed
+- Wait for the sleeping hosted instance to wake before the uptime check and automated verification, instead of failing on HTTP 429.
+- Build discovery review pages for every lead instead of a fixed 2,500.
+- Report the weekly catalogue count as a warning while it is below 1,000. The manual `enforce_1000` gate still fails.
+- Let the backup workflow use the existing `DATABASE_URL` secret when dedicated backup credentials are not set.
 
 ### Notes
 - Backup automation requires owner-configured secrets; short-lived encrypted CI artifacts are staging only and do not satisfy durable off-site backup or restore-drill acceptance.
