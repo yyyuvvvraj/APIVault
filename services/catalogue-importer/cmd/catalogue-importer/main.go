@@ -16,6 +16,7 @@ func main() {
 	apply := flag.Bool("apply", false, "write validated records to PostgreSQL; without this flag the command is a dry run")
 	runID := flag.String("run-id", "", "stable import run ID; reuse it to resume a failed import")
 	batchSize := flag.Int("batch-size", 100, "records per transaction (1-250)")
+	skipExisting := flag.Bool("skip-existing-homepages", false, "with -apply, skip records whose homepage host already belongs to another catalogue entry")
 	flag.Parse()
 
 	if *inputPath == "" {
@@ -71,6 +72,17 @@ func main() {
 
 	if err := pool.Ping(ctx); err != nil {
 		fatalf("PostgreSQL health check failed: %v", err)
+	}
+	if *skipExisting {
+		var skipped []string
+		file, skipped, err = catalogue.SkipExistingHomepages(ctx, pool, file)
+		if err != nil {
+			fatalf("%v", err)
+		}
+		fmt.Printf("Skipped %d record(s) already in the catalogue under another slug; %d remain.\n", len(skipped), len(file.APIs))
+		if len(file.APIs) == 0 {
+			return
+		}
 	}
 	report, err := catalogue.ImportResumable(ctx, pool, file, catalogue.ImportOptions{RunID: *runID, BatchSize: *batchSize})
 	if err != nil {

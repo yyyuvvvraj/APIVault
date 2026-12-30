@@ -72,6 +72,15 @@ var categoryMap = map[string]string{
 	"open data": "Data & Analytics", "data": "Data & Analytics", "analytics": "Data & Analytics",
 	"development": "Developer Tools", "developer tools": "Developer Tools", "programming": "Developer Tools", "continuous integration": "Developer Tools",
 	"games & comics": "Media", "entertainment": "Media", "news": "Media", "photography": "Media",
+	"anime": "Media", "art & design": "Media", "books": "Media",
+	"government": "Data & Analytics",
+	"security":   "Developer Tools", "anti-malware": "Developer Tools", "authentication & authorization": "Developer Tools",
+	"test data": "Developer Tools", "data validation": "Developer Tools", "url shorteners": "Developer Tools",
+	"cloud storage & file sharing": "Developer Tools", "open source projects": "Developer Tools",
+	"text analysis": "AI & Machine Learning",
+	"blockchain":    "Finance",
+	"dictionaries":  "Science & Education",
+	"phone":         "Communication",
 }
 
 func NormalizeCategory(source string) string {

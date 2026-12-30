@@ -6,7 +6,6 @@ on:
       source_run_id:
         description: Successful high-priority verification audit run ID
         required: true
-        default: "43271252196"
         type: string
       confirm_stage:
         description: Explicitly stage candidates as PENDING_REVIEW (never verified or published)
@@ -90,6 +89,7 @@ jobs:
           go run ./cmd/catalogue-importer \
             -input "$RUNNER_TEMP/high-priority-audit/high-priority-candidates.json" \
             -apply \
+            -skip-existing-homepages \
             -run-id "high-priority-review-$SOURCE_RUN_ID" \
             -batch-size 100
 

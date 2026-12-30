@@ -18,9 +18,9 @@ on:
         default: "43262494643"
         type: string
       expected_leads:
-        description: Expected HIGH-priority lead count
-        required: true
-        default: "1161"
+        description: Expected HIGH-priority lead count; leave empty to use the queue's own count
+        required: false
+        default: ""
         type: string
   workflow_run:
     workflows: ["High-priority evidence follow-up"]
@@ -43,14 +43,14 @@ jobs:
     timeout-minutes: 45
     env:
       SOURCE_RUN_ID: ${{ github.event.workflow_run.id || inputs.source_run_id || '43262494643' }}
-      EXPECTED_LEADS: ${{ inputs.expected_leads || '1161' }}
+      EXPECTED_LEADS: ${{ inputs.expected_leads }}
     steps:
       - name: Validate run inputs
         shell: bash
         run: |
           set -euo pipefail
           [[ "$SOURCE_RUN_ID" =~ ^[1-9][0-9]*$ ]] || { echo "::error::source_run_id must be numeric"; exit 1; }
-          [[ "$EXPECTED_LEADS" =~ ^[1-9][0-9]*$ ]] || { echo "::error::expected_leads must be positive"; exit 1; }
+          [[ -z "$EXPECTED_LEADS" || "$EXPECTED_LEADS" =~ ^[1-9][0-9]*$ ]] || { echo "::error::expected_leads must be positive"; exit 1; }
 
       - name: Check out application code
         uses: actions/checkout@v7
@@ -64,6 +64,13 @@ jobs:
           run-id: ${{ env.SOURCE_RUN_ID }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/high-priority-queue
+
+      - name: Use the queue's lead count when none was given
+        run: |
+          set -euo pipefail
+          if [[ -z "$EXPECTED_LEADS" ]]; then
+            echo "EXPECTED_LEADS=$(jq -er '.candidates | length | select(. > 0)' "$RUNNER_TEMP/high-priority-queue/queue.json")" >> "$GITHUB_ENV"
+          fi
 
       - name: Download every evidence batch
         uses: actions/download-artifact@v8
