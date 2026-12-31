@@ -77,10 +77,12 @@ var categoryMap = map[string]string{
 	"security":   "Developer Tools", "anti-malware": "Developer Tools", "authentication & authorization": "Developer Tools",
 	"test data": "Developer Tools", "data validation": "Developer Tools", "url shorteners": "Developer Tools",
 	"cloud storage & file sharing": "Developer Tools", "open source projects": "Developer Tools",
-	"text analysis": "AI & Machine Learning",
-	"blockchain":    "Finance",
-	"dictionaries":  "Science & Education",
-	"phone":         "Communication",
+	"text analysis":  "AI & Machine Learning",
+	"blockchain":     "Finance",
+	"dictionaries":   "Science & Education",
+	"phone":          "Communication",
+	"transportation": "Transportation", "vehicle": "Transportation",
+	"health": "Health", "sports & fitness": "Sports", "shopping": "Shopping", "jobs": "Jobs",
 }
 
 func NormalizeCategory(source string) string {

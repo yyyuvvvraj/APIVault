@@ -54,6 +54,11 @@ body:
         - Media
         - Weather & Environment
         - Science & Education
+        - Transportation
+        - Health
+        - Sports
+        - Shopping
+        - Jobs
     validations:
       required: true
   - type: dropdown

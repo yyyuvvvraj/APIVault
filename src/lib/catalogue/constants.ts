@@ -9,6 +9,11 @@ export const CATEGORY_DIRECTORY = [
   { slug: "media", name: "Media", description: "Images, video, audio, and content services." },
   { slug: "weather-environment", name: "Weather & Environment", description: "Weather, climate, and environmental data." },
   { slug: "science-education", name: "Science & Education", description: "Research, learning, and scientific datasets." },
+  { slug: "transportation", name: "Transportation", description: "Flights, transit, vehicles, and shipping." },
+  { slug: "health", name: "Health", description: "Medical, nutrition, fitness, and public health data." },
+  { slug: "sports", name: "Sports", description: "Scores, fixtures, teams, and player statistics." },
+  { slug: "shopping", name: "Shopping", description: "Products, prices, stores, and e-commerce." },
+  { slug: "jobs", name: "Jobs", description: "Job listings, hiring, and salary data." },
 ] as const;
 
 export const PRICING_OPTIONS = [

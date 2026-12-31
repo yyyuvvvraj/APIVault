@@ -4,6 +4,7 @@
 
 ### Added
 - Research the current public-apis snapshot, and map 16 more of its categories that clearly match existing APIVault categories.
+- Add Transportation, Health, Sports, Shopping and Jobs categories.
 - Skip staged candidates whose homepage already belongs to another catalogue entry.
 
 ## [0.4.1] - 2026-12-30
