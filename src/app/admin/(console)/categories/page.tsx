@@ -1,9 +1,11 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import { getPrisma } from "@/lib/db";
 import { AdminCategoryManager } from "@/components/admin-category-manager";
 
 export const metadata = { title: "Category management" };
 
 export default async function AdminCategoriesPage() {
+  await requireAdmin();
   const categories = await getPrisma().category.findMany({
     include: {
       _count: { select: { apis: true, children: true } },

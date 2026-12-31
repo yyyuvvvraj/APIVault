@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, type ReactNode } from "react";
-import { attestOfficialSourcesAction } from "@/app/admin/(console)/review-queue/actions";
+import { attestOfficialSourcesAction } from "@/app/admin/(review)/review-queue/actions";
 
 const initialState = { status: "idle" as const, message: "" };
 

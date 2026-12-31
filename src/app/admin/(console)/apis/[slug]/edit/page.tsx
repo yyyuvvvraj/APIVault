@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { requireAdmin } from "@/lib/admin-auth";
 import { getPrisma } from "@/lib/db";
 import { AdminEditApiForm } from "@/components/admin-edit-api-form";
 
@@ -8,6 +9,7 @@ export const metadata = { title: "Edit API" };
 type PageProps = { params: Promise<{ slug: string }> };
 
 export default async function AdminEditApiPage({ params }: PageProps) {
+  await requireAdmin();
   const { slug } = await params;
   const [api, categories] = await Promise.all([
     getPrisma().api.findUnique({

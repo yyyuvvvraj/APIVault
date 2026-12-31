@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ApiStatus, VerificationStatus } from "@/generated/prisma/client";
+import { requireAdmin } from "@/lib/admin-auth";
 import { getPrisma } from "@/lib/db";
 import { CATALOGUE_REVIEW_INTERVAL_DAYS, getCatalogueFreshnessState, getCatalogueReviewDueAt } from "@/lib/catalogue/freshness";
 
@@ -11,6 +12,7 @@ function dateLabel(value: Date | null) {
 }
 
 export default async function AdminCatalogueFreshnessPage() {
+  await requireAdmin();
   const now = new Date();
   const apis = await getPrisma().api.findMany({
     where: {
@@ -34,7 +36,7 @@ export default async function AdminCatalogueFreshnessPage() {
         <div>
           <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-rose-400">Workspace / Governance</p>
           <h1 className="mt-2 text-3xl font-black tracking-tight text-white">Catalogue freshness</h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400">Verified catalogue entries are due for a human evidence review every {CATALOGUE_REVIEW_INTERVAL_DAYS} days. This report flags records only; it never changes verification status.</p>
+          <p className="mt-2 max-w-2xl text-sm text-slate-400">Verified catalogue entries are due for an evidence review every {CATALOGUE_REVIEW_INTERVAL_DAYS} days. This report flags records only; it never changes verification status.</p>
         </div>
         <Link href="/admin/apis" className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs font-bold text-slate-200 hover:bg-white/[0.08]">API catalogue ↗</Link>
       </header>

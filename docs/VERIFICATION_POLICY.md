@@ -31,9 +31,21 @@ The admin verification action requires a non-empty review note. The note should 
 
 When an admin marks an API as `VERIFIED`, APIVault records the current timestamp in `lastCheckedAt` and `checkedAt` for every linked source. The review page displays these timestamps, and the revision snapshot captures them. This timestamp records the maintainer's review action; it does not independently prove that a URL was reachable or that every claim is correct.
 
+## AI-assisted source review
+
+The project owner may let an AI reviewer attest official homepage and documentation sources. A `VERIFIED` label therefore does not always mean that a person opened the links. These rules apply:
+
+- The AI reviewer uses its own account with the limited `reviewer` role, named as an AI. It never attests from a person's account.
+- It opens both links of every record it selects. It attests only when both pages clearly belong to the named provider and the documentation page describes the API.
+- It leaves wrong, moved, deprecated, duplicate, unreachable or ambiguous records unselected for a maintainer.
+- Its note says that the review was done by an AI at the owner's request.
+- Attestation never publishes. The automated verifier still applies every gate.
+
+The revision history shows who attested each record.
+
 ## Automated evidence-coverage hints
 
-The maintainer verification queue checks that homepage, documentation, pricing, and authentication evidence is linked to official provider sources where those fields are known. It also flags official source records without a review timestamp and records whose official source review timestamps are older than 180 days. These are completeness and freshness hints, not an automatic verdict: a maintainer must open the sources, verify the claims, and record a review note. A timestamp means a maintainer recorded a review action; it does not guarantee that the source remains accurate between reviews.
+The maintainer verification queue checks that homepage, documentation, pricing, and authentication evidence is linked to official provider sources where those fields are known. It also flags official source records without a review timestamp and records whose official source review timestamps are older than 180 days. These are completeness and freshness hints, not an automatic verdict: a reviewer must open the sources, verify the claims, and record a review note. A timestamp means a maintainer or source reviewer recorded a review action; it does not guarantee that the source remains accurate between reviews.
 
 ## Unknown is an acceptable value
 

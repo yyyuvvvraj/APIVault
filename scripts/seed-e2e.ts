@@ -95,12 +95,18 @@ async function main() {
   });
 
   // One fixture per Playwright attempt: attesting a record is not repeatable.
-  for (const slug of ["e2e-attestation", "e2e-attestation-retry"]) {
+  const attestationFixtures = {
+    "e2e-attestation": "E2E Attestation First API",
+    "e2e-attestation-retry": "E2E Attestation Retry API",
+    "e2e-reviewer": "E2E Reviewer First API",
+    "e2e-reviewer-retry": "E2E Reviewer Retry API",
+  };
+  for (const [slug, name] of Object.entries(attestationFixtures)) {
     const homepageUrl = `https://${slug}.example.test`;
     await prisma.api.create({
       data: {
         slug,
-        name: slug === "e2e-attestation" ? "E2E Attestation First API" : "E2E Attestation Retry API",
+        name,
         summary: "A staged fixture whose sources await maintainer attestation.",
         provider: { create: { slug: `${slug}-provider`, name: `${slug} provider` } },
         homepageUrl,
@@ -165,6 +171,24 @@ async function main() {
     password: retryHashedPassword,
   });
 
+  const reviewerEmail = process.env.E2E_REVIEWER_EMAIL ?? "apivault-reviewer-e2e@example.test";
+  await prisma.user.deleteMany({ where: { email: reviewerEmail } });
+  const reviewer = await context.internalAdapter.createUser(
+    {
+      name: "E2E Source Reviewer",
+      email: reviewerEmail,
+      emailVerified: true,
+      role: "reviewer",
+      banned: false,
+    },
+    { method: "test" },
+  );
+  await context.internalAdapter.createAccount({
+    userId: reviewer.id,
+    providerId: "credential",
+    accountId: reviewer.id,
+    password: await context.password.hash(process.env.E2E_REVIEWER_PASSWORD ?? "E2E-reviewer-only-password-12345"),
+  });
 }
 
 main()

@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { requireAdmin } from "@/lib/admin-auth";
 import { getPrisma } from "@/lib/db";
 import { findSubmissionDuplicateCandidates, type DuplicateSubmissionInput } from "@/lib/submissions/duplicate-detection";
 import { AdminSubmissionReviewActions } from "@/components/admin-submission-review-actions";
@@ -16,6 +17,7 @@ const statusTone: Record<string, string> = {
 };
 
 export default async function AdminSubmissionsPage() {
+  await requireAdmin();
   const prisma = getPrisma();
   const submissions = await prisma.apiSubmission.findMany({
     include: {

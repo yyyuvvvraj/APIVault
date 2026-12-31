@@ -1,6 +1,6 @@
 # APIVault admin console setup
 
-The admin console uses Better Auth with PostgreSQL through the Prisma adapter. Public registration is disabled. Only users with the `admin` role can access the protected `/admin` console and its server actions.
+The admin console uses Better Auth with PostgreSQL through the Prisma adapter. Public registration is disabled. Users with the `admin` role can use the whole protected `/admin` console and its server actions. Users with the `reviewer` role can use only the verification queue, to attest official sources.
 
 ## 1. Install dependencies
 
@@ -52,6 +52,16 @@ npx auth@latest create-admin --email you@example.com --name "APIVault Admin" --r
 
 Follow the CLI prompts to set a unique password of at least 12 characters. There is no public sign-up route. Do not put real administrator credentials in source control, issues, pull requests, screenshots, or logs.
 
+### Optional: add a source reviewer
+
+A source reviewer can only open **Verification** and attest that homepage and documentation links belong to the named provider. It cannot edit, verify, publish or moderate anything, and every other admin page and action refuses it.
+
+```bash
+node scripts/create-source-reviewer.mjs --email reviewer@example.com --name "Example reviewer"
+```
+
+The script shows the database host, asks for confirmation and reads the password privately. It never changes an existing account. Each attestation records the reviewer's name and account ID in the revision history, so use a separate, clearly named account for each reviewer. An AI reviewer must be named as one, for example `Claude (AI reviewer)`, and must follow [the AI review rules](VERIFICATION_POLICY.md#ai-assisted-source-review).
+
 ## 5. Start the application
 
 ```bash
@@ -85,4 +95,4 @@ The protected console currently provides:
 - Ordinary API edits do not silently change verification status.
 - API edits, lifecycle changes, and submission application write revision snapshots where applicable.
 
-Every server action must enforce authorization itself; hiding a button or route in the UI is not a security boundary. Follow [VERIFICATION_POLICY.md](VERIFICATION_POLICY.md) when reviewing catalogue evidence.
+Every admin page and server action must enforce authorization itself; hiding a button or route in the UI is not a security boundary. Follow [VERIFICATION_POLICY.md](VERIFICATION_POLICY.md) when reviewing catalogue evidence.

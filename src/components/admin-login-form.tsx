@@ -32,7 +32,7 @@ export function AdminLoginForm({ accessError }: { accessError: boolean }) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
-      {accessError && <div role="alert" className="rounded border border-amber-400/20 bg-amber-400/10 px-4 py-3 text-sm text-amber-200">This account does not have administrator access.</div>}
+      {accessError && <div role="alert" className="rounded border border-amber-400/20 bg-amber-400/10 px-4 py-3 text-sm text-amber-200">This account does not have access to the admin console.</div>}
       {error && <div role="alert" className="rounded border border-[#b20710]/40 bg-[#b20710]/15 px-4 py-3 text-sm text-red-200">{error}</div>}
       <div>
         <label htmlFor="admin-email" className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-neutral-400">Email address</label>

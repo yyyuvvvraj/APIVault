@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { requireAdmin } from "@/lib/admin-auth";
 import { getPrisma } from "@/lib/db";
 
 export const metadata = { title: "API revision history" };
@@ -22,6 +23,7 @@ function formatDate(value: Date) {
 }
 
 export default async function AdminApiHistoryPage({ params }: PageProps) {
+  await requireAdmin();
   const { slug } = await params;
   const api = await getPrisma().api.findUnique({
     where: { slug },

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getPrisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requireSourceReviewer } from "@/lib/admin-auth";
 import { verificationReviewNoteError } from "@/lib/catalogue/lifecycle-service";
 import {
   ATTESTATION_BATCH_LIMIT, attestOfficialSources, parseAttestationSelections,
@@ -14,7 +14,7 @@ export async function attestOfficialSourcesAction(
   _previous: AttestationState,
   formData: FormData,
 ): Promise<AttestationState> {
-  const session = await requireAdmin();
+  const session = await requireSourceReviewer();
 
   const values = formData.getAll("selection").map(String);
   const note = String(formData.get("note") ?? "").trim();
@@ -30,13 +30,15 @@ export async function attestOfficialSourcesAction(
   const noteError = verificationReviewNoteError(note);
   if (noteError) return { status: "error", message: noteError };
 
+  // The revision must show who reviewed the links, not only an opaque ID.
+  const reviewer = `${session.user.name || "Unnamed account"} (${session.user.id})`;
   const prisma = getPrisma();
   let attested = 0;
   const failures: string[] = [];
   for (const selection of selections) {
     try {
       const slug = await prisma.$transaction((tx) =>
-        attestOfficialSources(tx, selection, session.user.id, note));
+        attestOfficialSources(tx, selection, reviewer, note));
       revalidatePath(`/admin/apis/${slug}/review`);
       revalidatePath(`/admin/apis/${slug}/history`);
       attested += 1;

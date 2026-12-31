@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ApiStatus } from "@/generated/prisma/client";
+import { requireAdmin } from "@/lib/admin-auth";
 import { getPrisma } from "@/lib/db";
 
 export const metadata = { title: "Verifier health" };
@@ -24,6 +25,7 @@ function Metric({ label, value, detail }: { label: string; value: number; detail
 }
 
 export default async function AdminHealthPage() {
+  await requireAdmin();
   const db = getPrisma();
   const [{ now }] = await db.$queryRaw<Array<{ now: Date }>>`SELECT CURRENT_TIMESTAMP AS now`;
   const apis = await db.api.findMany({
