@@ -69,6 +69,31 @@ class CandidatePreparationTests(unittest.TestCase):
         self.assertEqual(reason, "")
         self.assertEqual(api["documentationUrl"], "https://docs.example.test/api-reference")
 
+    def test_prefers_real_documentation_over_blog_and_rejects_blog_alone(self):
+        item = record()
+        docs = item["research"]["followUpPages"][0]
+        blog = {**docs, "url": "https://example.test/blog", "resolvedUrl": "https://example.test/blog",
+                "title": "Example API documentation news"}
+        item["research"]["followUpPages"] = [blog, docs]
+        self.assertEqual(candidate_for(lead(), item)[0]["documentationUrl"], "https://example.test/docs")
+        item["research"]["followUpPages"] = [blog]
+        self.assertEqual(candidate_for(lead(), item)[1], "no_successful_same_host_api_documentation_page")
+
+    def test_recognises_pages_that_are_not_documentation(self):
+        check = MODULE.RESEARCH.is_non_documentation_page
+        for url, title in (
+            ("https://a.test/pricing?x=docs", ""), ("https://docs.a.test/changelog", ""), ("https://app.a.test/auth/signup", ""),
+            ("https://a.test/developers/register", ""), ("https://a.test/status/developer-tools", ""),
+            ("https://a.test/billing-overages-documentation", ""), ("https://a.test/docs/v1", "DEPRECATED - GraphQL API"),
+            ("https://a.test/docs", "Page moved"),
+        ):
+            self.assertTrue(check(url, title), url)
+        for url, title in (
+            ("https://docs.a.test/", "Docs"), ("https://a.test/api/reference/status", "Status endpoint"),
+            ("https://a.test/docs/api/register", "Register a device"), ("https://a.test/developers", "Login API reference"),
+        ):
+            self.assertFalse(check(url, title) , url)
+
     def test_rejects_failed_homepage(self):
         item = record()
         item["research"]["httpStatus"] = 503

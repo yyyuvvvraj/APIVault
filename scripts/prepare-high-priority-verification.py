@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import re
 from collections import Counter
@@ -16,6 +17,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
+
+SPEC = importlib.util.spec_from_file_location(
+    "apivault_high_priority_research", Path(__file__).with_name("catalogue-high-priority-research.py"))
+RESEARCH = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(RESEARCH)
 
 CATEGORY_SLUGS = {
     "AI & Machine Learning": "ai-machine-learning",
@@ -93,6 +99,8 @@ def candidate_for(lead: dict, record: dict) -> tuple[dict | None, str]:
         if not same_provider_domain(page_url.hostname, homepage.hostname) or not same_provider_domain(final_url.hostname, homepage.hostname):
             continue
         if page_url.geturl() == homepage.geturl():
+            continue
+        if any(RESEARCH.is_non_documentation_page(url.geturl(), str(page.get("title") or "")) for url in (page_url, final_url)):
             continue
         content_type = str(page.get("contentType") or "").lower()
         if "html" not in content_type and "json" not in content_type:
