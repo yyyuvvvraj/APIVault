@@ -4,6 +4,7 @@ import {
   VerificationStatus,
   SubmissionStatus,
 } from "@/generated/prisma/client";
+import { requireAdmin } from "@/lib/admin-auth";
 import { getPrisma } from "@/lib/db";
 import { formatQueueAge, getImportProgress, getModerationQueueAgeMetrics } from "@/lib/admin/operations-metrics";
 
@@ -25,6 +26,7 @@ function dateLabel(value: Date) {
 }
 
 export default async function AdminDashboardPage() {
+  await requireAdmin();
   const db = getPrisma();
   const now = new Date();
   const [

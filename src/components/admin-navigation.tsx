@@ -15,9 +15,13 @@ const items = [
   { href: "/admin/categories", label: "Categories" },
 ];
 
-export function AdminNavigation({ name, email }: { name: string; email: string }) {
+type AdminNavigationProps = { name: string; email: string; reviewerOnly?: boolean };
+
+export function AdminNavigation({ name, email, reviewerOnly = false }: AdminNavigationProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const home = reviewerOnly ? "/admin/review-queue" : "/admin";
+  const visibleItems = reviewerOnly ? items.filter((item) => item.href === home) : items;
 
   async function signOut() {
     await authClient.signOut();
@@ -28,13 +32,13 @@ export function AdminNavigation({ name, email }: { name: string; email: string }
   return (
     <header className="av-admin-nav sticky top-0 z-50 border-b border-white/10 bg-black/95 text-white backdrop-blur-xl">
       <div className="mx-auto flex min-h-[72px] max-w-[1800px] items-center gap-5 px-5 sm:px-8 lg:px-12">
-        <Link href="/admin" className="shrink-0 text-[23px] font-black tracking-[-0.085em]" aria-label="APIVault admin overview">
+        <Link href={home} className="shrink-0 text-[23px] font-black tracking-[-0.085em]" aria-label="APIVault admin overview">
           <span className="text-[#e50914]">API</span><span>VAULT</span>
         </Link>
         <span className="hidden h-7 w-px bg-white/15 md:block" />
         <span className="hidden shrink-0 text-[10px] font-black uppercase tracking-[0.2em] text-[#e50914] md:block">Control room</span>
         <nav aria-label="Admin navigation" className="av-admin-links flex min-w-0 flex-1 items-center gap-5 overflow-x-auto whitespace-nowrap py-3 [scrollbar-width:none] lg:gap-6">
-          {items.map((item) => {
+          {visibleItems.map((item) => {
             const active = item.href === "/admin" ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { requireAdmin } from "@/lib/admin-auth";
 import { getPrisma } from "@/lib/db";
 import { AdminApiLifecycleControls } from "@/components/admin-api-lifecycle-controls";
 
@@ -16,6 +17,7 @@ function formatCheckedAt(value: Date | null) {
 }
 
 export default async function AdminApiReviewPage({ params }: PageProps) {
+  await requireAdmin();
   const { slug } = await params;
   const api = await getPrisma().api.findUnique({
     where: { slug },

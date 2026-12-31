@@ -294,3 +294,74 @@ test("contributor can submit an API, track it privately, and control public prof
   const privatePageResponse = await page.request.get(`/contributors/${handle}`);
   expect(privatePageResponse.status()).toBe(404);
 });
+
+test("source reviewer can only use the verification queue", async ({ page }, testInfo) => {
+  const retryRun = testInfo.retry > 0;
+  const apiName = retryRun ? "E2E Reviewer Retry API" : "E2E Reviewer First API";
+  const apiSlug = retryRun ? "e2e-reviewer-retry" : "e2e-reviewer";
+
+  await page.goto("/admin/login");
+  await page.getByLabel("Email address").fill(process.env.E2E_REVIEWER_EMAIL ?? "apivault-reviewer-e2e@example.test");
+  await page.getByLabel("Password").fill(process.env.E2E_REVIEWER_PASSWORD ?? "E2E-reviewer-only-password-12345");
+  await page.getByRole("button", { name: "Sign in to APIVault" }).click();
+  await expect(page).toHaveURL(/\/admin\/review-queue\?view=attest$/);
+  await expect(page.getByRole("navigation", { name: "Admin navigation" }).getByRole("link")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /Inspect evidence|All catalogue records/ })).toHaveCount(0);
+
+  for (const adminPath of [
+    "/admin", "/admin/apis", "/admin/apis/new", `/admin/apis/${apiSlug}/edit`, `/admin/apis/${apiSlug}/review`,
+    `/admin/apis/${apiSlug}/history`, "/admin/submissions", "/admin/categories", "/admin/freshness", "/admin/health",
+  ]) {
+    await page.goto(adminPath);
+    await expect(page).toHaveURL(/\/admin\/review-queue\?view=attest$/);
+  }
+
+  const record = page.locator("article").filter({ hasText: apiName });
+  await record.getByRole("checkbox", { name: `Select ${apiName}` }).check();
+  await page.getByLabel("Attestation note").fill("Opened homepage and docs.");
+  await page.getByRole("checkbox", { name: /I opened the homepage and documentation/ }).check();
+  await page.getByRole("button", { name: "Attest selected sources" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "1 API attested" })).toBeVisible();
+  expect((await page.request.get(`/api/v1/apis/${apiSlug}`)).status()).toBe(404);
+
+  // The administrator can see who attested the sources.
+  await page.context().clearCookies();
+  await page.goto("/admin/login");
+  await page.getByLabel("Email address").fill(adminEmail);
+  await page.getByLabel("Password").fill(adminPassword);
+  await page.getByRole("button", { name: "Sign in to APIVault" }).click();
+  await expect(page).toHaveURL(/\/admin(?:\?.*)?$/);
+  await page.goto(`/admin/apis/${apiSlug}/history`);
+  await expect(page.getByText(/attested by E2E Source Reviewer \(.+\): Opened homepage and docs\./)).toBeVisible();
+});
+
+test("client navigation requests do not return admin data without a session", async ({ page, playwright, baseURL }) => {
+  await page.goto("/admin/login");
+  await page.getByLabel("Email address").fill(adminEmail);
+  await page.getByLabel("Password").fill(adminPassword);
+  await page.getByRole("button", { name: "Sign in to APIVault" }).click();
+  await expect(page).toHaveURL(/\/admin(?:\?.*)?$/);
+
+  // A client navigation skips layouts the browser already has, so the page
+  // itself must refuse the request when it is replayed without the cookie.
+  const anonymous = await playwright.request.newContext({ baseURL });
+  const navigation = page.getByRole("navigation", { name: "Admin navigation" });
+  for (const [link, path, marker] of [
+    ["Submissions", "/admin/submissions", "E2E Moderation Fixture"],
+    ["API catalogue", "/admin/apis", "e2e-attestation"],
+    ["Verification", "/admin/review-queue", "e2e-attestation"],
+  ] as const) {
+    const [request] = await Promise.all([
+      page.waitForRequest((candidate) => {
+        const headers = candidate.headers();
+        return new URL(candidate.url()).pathname === path && headers.rsc === "1" && !headers["next-router-prefetch"];
+      }),
+      navigation.getByRole("link", { name: link, exact: true }).click(),
+    ]);
+    expect(await (await request.response())!.text()).toContain(marker);
+    const headers = Object.fromEntries(Object.entries(request.headers()).filter(([name]) => /^(rsc|next-)/.test(name)));
+    const replayed = await anonymous.get(request.url(), { headers, maxRedirects: 0 });
+    expect(await replayed.text()).not.toContain(marker);
+  }
+  await anonymous.dispose();
+});

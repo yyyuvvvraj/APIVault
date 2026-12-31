@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireAdmin } from "@/lib/admin-auth";
 import { getPrisma } from "@/lib/db";
 
 export const metadata = { title: "API management" };
@@ -11,6 +12,7 @@ const statusTone: Record<string, string> = {
 };
 
 export default async function AdminApisPage() {
+  await requireAdmin();
   const apis = await getPrisma().api.findMany({
     include: { provider: { select: { name: true } } },
     orderBy: [{ updatedAt: "desc" }],

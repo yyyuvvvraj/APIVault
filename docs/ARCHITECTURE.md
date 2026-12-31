@@ -62,7 +62,7 @@ The browser never talks directly to PostgreSQL. Route handlers expose explicit p
 - `src/components`: reusable presentation components.
 - `src/lib/catalogue`: shared search, query, and serialization logic.
 - `src/lib/validation`: Zod schemas for untrusted data.
-- `src/lib/admin-auth.ts`: server-side administrator session and role enforcement.
+- `src/lib/admin-auth.ts`: server-side administrator and source-reviewer session and role enforcement.
 - `src/lib/auth.ts` and `src/lib/auth-client.ts`: Better Auth server and client configuration.
 - `src/lib/db.ts`: server-only Prisma client lifecycle.
 - `src/lib/api-rate-limit.ts`: shared PostgreSQL fixed-window limiter; client IPs are SHA-256 hashed before persistence.
@@ -76,9 +76,9 @@ Next.js applies baseline response headers globally: MIME sniffing is disabled, f
 
 ## Authentication and administrator authorization
 
-Public registration is disabled. The initial administrator is provisioned through the documented Better Auth CLI workflow. The admin console layout checks the session and administrator role before rendering protected pages.
+Public registration is disabled. The initial administrator is provisioned through the documented Better Auth CLI workflow. The admin console layout checks the session and administrator role before rendering protected pages. The verification queue sits in its own `(review)` route group and also accepts the limited `reviewer` role.
 
-Every admin server action must independently call `requireAdmin()`; layout protection and UI visibility are not substitutes for action-level authorization. Validate all submitted values on the server. Never trust role values, identifiers, lifecycle states, or payloads supplied by the browser.
+Every admin page and server action must independently call `requireAdmin()`, or `requireSourceReviewer()` in the verification queue. Client navigations can request a page without running its layout, so layout protection and UI visibility are not substitutes for page-level and action-level authorization. Validate all submitted values on the server. Never trust role values, identifiers, lifecycle states, or payloads supplied by the browser.
 
 ## Catalogue search and filtering
 

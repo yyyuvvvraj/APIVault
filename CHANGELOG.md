@@ -2,10 +2,14 @@
 
 ## [Unreleased]
 
+### Security
+- Check authorization inside every admin page. Previously only the shared layout checked it, and a client-navigation request could return a page's data without running the layout.
+
 ### Fixed
 - Stop reporting an outage when the free hosted instance is asleep and Render rate-limits the uptime check. The run now warns that nothing was checked.
 
 ### Added
+- Add a limited `reviewer` role that can only attest official sources, a script to create one, and rules for AI-assisted source review. Attestations now record the reviewer's name.
 - Research the current public-apis snapshot, and map 16 more of its categories that clearly match existing APIVault categories.
 - Add Transportation, Health, Sports, Shopping and Jobs categories.
 - Skip staged candidates whose homepage already belongs to another catalogue entry.

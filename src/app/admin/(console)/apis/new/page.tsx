@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { requireAdmin } from "@/lib/admin-auth";
 import { getPrisma } from "@/lib/db";
 import { AdminCreateApiForm } from "@/components/admin-create-api-form";
 
 export const metadata = { title: "Add API" };
 
 export default async function AdminNewApiPage() {
+  await requireAdmin();
   const categories = await getPrisma().category.findMany({
     select: { slug: true, name: true },
     orderBy: { name: "asc" },

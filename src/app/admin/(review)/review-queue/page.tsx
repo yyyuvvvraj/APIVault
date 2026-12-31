@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Prisma } from "@/generated/prisma/client";
 import { SourceKind, VerificationStatus } from "@/generated/prisma/client";
 import { AdminAttestationForm } from "@/components/admin-attestation-form";
+import { requireSourceReviewer } from "@/lib/admin-auth";
 import { getPrisma } from "@/lib/db";
 import { getApiReviewReadiness } from "@/lib/catalogue/review-readiness";
 import {
@@ -28,6 +29,7 @@ const needsAttestationWhere: Prisma.ApiWhereInput = {
 };
 
 export default async function AdminVerificationQueuePage({ searchParams }: PageProps) {
+  const { isAdmin } = await requireSourceReviewer();
   const params = await searchParams;
   const view = params.view === "attest" ? "attest" : "all";
   const where = view === "attest" ? needsAttestationWhere : queueWhere;
@@ -71,7 +73,7 @@ export default async function AdminVerificationQueuePage({ searchParams }: PageP
           <h1 className="mt-2 text-3xl font-black tracking-tight text-white">Verification queue</h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-400">Review catalogue evidence before an API becomes publicly discoverable. Only ACTIVE + VERIFIED records are exposed by public endpoints.</p>
         </div>
-        <Link href="/admin/apis" className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs font-bold text-slate-200 hover:bg-white/[0.08]">All catalogue records ↗</Link>
+        {isAdmin && <Link href="/admin/apis" className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs font-bold text-slate-200 hover:bg-white/[0.08]">All catalogue records ↗</Link>}
       </header>
 
       <section aria-label="Verification queue counts" className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -123,7 +125,7 @@ export default async function AdminVerificationQueuePage({ searchParams }: PageP
                         {review.gaps.length > 0 ? <p className="mt-2 text-xs leading-5 text-amber-300">Evidence gaps: {review.gaps.join(" · ")}</p> : <p className="mt-2 text-xs text-emerald-300">Baseline evidence coverage complete</p>}
                       </div>
                     </div>
-                    <Link href={`/admin/apis/${api.slug}/review`} className="rounded-lg border border-cyan-400/20 px-3 py-2 text-xs font-bold text-cyan-300 hover:bg-cyan-400/10">Inspect evidence →</Link>
+                    {isAdmin && <Link href={`/admin/apis/${api.slug}/review`} className="rounded-lg border border-cyan-400/20 px-3 py-2 text-xs font-bold text-cyan-300 hover:bg-cyan-400/10">Inspect evidence →</Link>}
                   </article>
                 );
               })}
