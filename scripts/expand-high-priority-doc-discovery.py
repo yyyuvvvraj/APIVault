@@ -65,6 +65,8 @@ def is_api_documentation(page: dict, homepage_host: str) -> bool:
     content_type = str(page.get("contentType") or "").lower()
     if "html" not in content_type and "json" not in content_type:
         return False
+    if any(RESEARCH.is_non_documentation_page(url.geturl(), str(page.get("title") or "")) for url in (requested, resolved)):
+        return False
     metadata = (str(page.get("title") or "") + " " + str(page.get("description") or "")).lower()
     return any(signal in metadata for signal in API_SIGNALS)
 

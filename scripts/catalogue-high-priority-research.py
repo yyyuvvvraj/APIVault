@@ -66,6 +66,21 @@ def link_kind(text, url):
         if re.search(pattern, value): return kind
     return None
 
+# Pages that often mention "API" or "developer" but do not document one.
+NEVER_DOCS = re.compile(r"(blog|news|pricing|billing.*|changelog|careers|privacy|terms|legal|sign-?up|login|signin)$")
+# These words can also name an endpoint, so they only count outside API sections.
+SOMETIMES_DOCS = re.compile(r"(register|status|contact|about-us|account|account-management|community|forum|newsletter)$")
+
+def is_non_documentation_page(url, title=""):
+    p = urlparse(url)
+    segments = [x for x in p.path.lower().split("/") if x]
+    if (p.hostname or "").lower().split(".")[0] in {"blog", "status", "community", "forum"}: return True
+    if any(NEVER_DOCS.match(x) for x in segments): return True
+    in_api_section = any(re.search(r"reference|^apis?$|api-docs", x) for x in segments[:-1])
+    if not in_api_section and any(SOMETIMES_DOCS.match(x) for x in segments): return True
+    title = title.lower()
+    return bool(re.search(r"\bchangelog\b|\bpage moved\b|\bpage not found\b|^\W*deprecated\b|^\W*(sign up|sign in|log ?in|pricing)\s*($|[^\w\s])", title))
+
 def fetch_page(url, timeout=TIMEOUT):
     started = time.monotonic()
     out = {"requestedUrl": url, "fetchStatus": "FETCH_FAILED", "httpStatus": None,
@@ -110,7 +125,8 @@ def research_candidate_pages(research, max_pages=0, timeout=TIMEOUT, retries=1):
         research["followUpPages"] = []
         return research
     priority = {"API_DOCUMENTATION": 0, "AUTHENTICATION": 1, "TERMS": 2, "PRICING": 3, "STATUS": 4, "SUPPORT": 5}
-    ordered = sorted(research.get("candidateLinks", []), key=lambda item: (priority.get(item.get("kind"), 99), item.get("url", "")))
+    ordered = sorted(research.get("candidateLinks", []), key=lambda item: (
+        priority.get(item.get("kind"), 99), is_non_documentation_page(item.get("url", "")), item.get("url", "")))
     pages, seen = [], set()
     for link in ordered:
         url = link.get("url", "")

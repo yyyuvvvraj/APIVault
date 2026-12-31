@@ -10,6 +10,9 @@
 - Add Transportation, Health, Sports, Shopping and Jobs categories.
 - Skip staged candidates whose homepage already belongs to another catalogue entry.
 
+### Changed
+- Choose better documentation links for discovery leads: blog, pricing, changelog and sign-up pages no longer count as API documentation.
+
 ## [0.4.1] - 2026-12-30
 
 ### Added
