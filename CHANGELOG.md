@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Stop reporting an outage when the free hosted instance is asleep and Render rate-limits the uptime check. The run now warns that nothing was checked.
+
 ### Added
 - Research the current public-apis snapshot, and map 16 more of its categories that clearly match existing APIVault categories.
 - Add Transportation, Health, Sports, Shopping and Jobs categories.

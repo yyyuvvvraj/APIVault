@@ -5,7 +5,16 @@ base="${APIVAULT_BASE_URL:?Set APIVAULT_BASE_URL to the hosted APIVault origin}"
 base="${base%/}"
 
 # Free instances sleep when idle, so wait for the app before checking contracts.
-"$(dirname "${BASH_SOURCE[0]}")/wake-hosted-app.sh" "$base"
+# If Render only ever says "asleep", nothing was tested: warn, but do not report
+# an outage. Longer waits do not help, because the limit is on the CI address.
+wake_status=0
+WAKE_DEADLINE_SECONDS="${WAKE_DEADLINE_SECONDS:-120}" \
+  "$(dirname "${BASH_SOURCE[0]}")/wake-hosted-app.sh" "$base" || wake_status=$?
+if (( wake_status == 75 )); then
+  echo "::warning::Not checked: the hosted app is asleep and Render rate-limited this runner."
+  exit 0
+fi
+(( wake_status == 0 )) || exit "$wake_status"
 
 # Retry transient request failures; bad payloads fail immediately.
 request() {
