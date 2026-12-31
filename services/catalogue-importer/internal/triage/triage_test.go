@@ -73,7 +73,9 @@ func TestNormalizeCategoryMapsOnlyClearMatches(t *testing.T) {
 		"Government": "Data & Analytics", "Security": "Developer Tools", "Books": "Media",
 		"Blockchain": "Finance", "Text Analysis": "AI & Machine Learning",
 		"Dictionaries": "Science & Education", "Phone": "Communication",
-		"MCP Servers": "", "Transportation": "", "Health": "", "Shopping": "",
+		"Transportation": "Transportation", "Vehicle": "Transportation", "Health": "Health",
+		"Sports & Fitness": "Sports", "Shopping": "Shopping", "Jobs": "Jobs",
+		"MCP Servers": "", "Business": "", "Personality": "",
 	} {
 		if got := NormalizeCategory(source); got != want {
 			t.Errorf("NormalizeCategory(%q) = %q, want %q", source, got, want)

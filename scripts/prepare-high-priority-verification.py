@@ -27,6 +27,11 @@ CATEGORY_SLUGS = {
     "Media": "media",
     "Productivity": "productivity",
     "Science & Education": "science-education",
+    "Transportation": "transportation",
+    "Health": "health",
+    "Sports": "sports",
+    "Shopping": "shopping",
+    "Jobs": "jobs",
     "Weather & Environment": "weather-environment",
 }
 API_SIGNALS = ("api", "endpoint", "rest", "openapi", "swagger", "reference", "developer")
