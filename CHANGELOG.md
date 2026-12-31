@@ -2,12 +2,12 @@
 
 ## [Unreleased]
 
-### Changed
-- Choose better documentation links for discovery leads: blog, pricing, changelog and sign-up pages no longer count as API documentation.
-
 ### Added
 - Research the current public-apis snapshot, and map 16 more of its categories that clearly match existing APIVault categories.
 - Skip staged candidates whose homepage already belongs to another catalogue entry.
+
+### Changed
+- Choose better documentation links for discovery leads: blog, pricing, changelog and sign-up pages no longer count as API documentation.
 
 ## [0.4.1] - 2026-12-30
 
